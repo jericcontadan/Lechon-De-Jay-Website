@@ -1,5 +1,7 @@
 # Project Overview
 
+
+
 Lechon De Jay is a static web-based ordering and management prototype for a Filipino lechon store in Casimiro Westville, Ligas 2, Bacoor City, Cavite. The store is open daily from 10 AM to 10 PM and offers dine-in and takeout.
 
 ## Purpose
