@@ -101,3 +101,4 @@ Lechon-De-Jay-Website/
 | Development | Coding and testing | Oct–Nov 2026 |
 | Deployment | GitHub setup and launch | Nov 21–23, 2026 |
 | Submission | Final documentation | Nov 23, 2026 |
+
