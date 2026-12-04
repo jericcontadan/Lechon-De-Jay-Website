@@ -1,6 +1,6 @@
 /* =====================================================================
 	 Lechon De Jay | script.js
-	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard · 7 Store status
+	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard · 7 Store status · 8 Shared scroll and header effects
 	 ===================================================================== */
 
 /* ===== Lechon size calculator data ===== */
@@ -293,6 +293,31 @@ document.addEventListener("DOMContentLoaded", () => {
 	};
 	const orderForm = document.querySelector('[data-order-type="order"]');
 	const totalOutput = document.getElementById("order-total");
+	function getOrderCardQuantity(card) {
+		const quantityOutput = card.querySelector(".order-qty");
+		const quantity = Number(quantityOutput?.textContent);
+		return Number.isInteger(quantity) ? Math.min(99, Math.max(0, quantity)) : 0;
+	}
+
+	function setOrderCardQuantity(card, quantity) {
+		const quantityOutput = card.querySelector(".order-qty");
+		if (!quantityOutput) return;
+		const safeQuantity = Number.isFinite(Number(quantity))
+			? Math.min(99, Math.max(0, Math.trunc(Number(quantity))))
+			: 0;
+		quantityOutput.textContent = String(safeQuantity);
+		const decreaseButton = card.querySelector('[data-quantity-change="-1"]');
+		const increaseButton = card.querySelector('[data-quantity-change="1"]');
+		if (decreaseButton) decreaseButton.disabled = safeQuantity === 0;
+		if (increaseButton) increaseButton.disabled = safeQuantity === 99;
+	}
+
+	function showOrderConfirmation(element, message) {
+		element.classList.remove("confirmation-pop");
+		element.textContent = message;
+		void element.offsetWidth;
+		element.classList.add("confirmation-pop");
+	}
 
 	function switchTab(tabName, updateUrl = true) {
 		const selectedTab = tabs.find((tab) => tab.dataset.orderTab === tabName) || tabs[0];
@@ -301,9 +326,17 @@ document.addEventListener("DOMContentLoaded", () => {
 			tab.setAttribute("aria-selected", String(selected));
 			tab.tabIndex = selected ? 0 : -1;
 		});
+		const selectedPanelId = selectedTab.getAttribute("aria-controls");
+		let visiblePanel = null;
 		panels.forEach((panel) => {
-			panel.hidden = panel.id !== selectedTab.getAttribute("aria-controls");
+			panel.hidden = panel.id !== selectedPanelId;
+			if (!panel.hidden) visiblePanel = panel;
 		});
+		if (visiblePanel) {
+			visiblePanel.classList.remove("tab-fade-in");
+			void visiblePanel.offsetWidth;
+			visiblePanel.classList.add("tab-fade-in");
+		}
 
 		if (updateUrl) {
 			const url = new URL(window.location.href);
@@ -374,43 +407,47 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	if (orderForm && totalOutput) {
 		const itemError = document.getElementById("item-error");
-		const selectedItems = () => Array.from(orderForm.querySelectorAll('input[name="items"]:checked'));
 		function updateTotal() {
-			const total = selectedItems().reduce((sum, checkbox) => {
-				const quantity = Number(checkbox.closest(".order-item")?.querySelector(".order-qty")?.value) || 0;
-				return sum + (Number(checkbox.dataset.price) || 0) * quantity;
+			const total = Array.from(orderForm.querySelectorAll("[data-order-item]")).reduce((sum, card) => {
+				const quantity = getOrderCardQuantity(card);
+				const price = Math.max(0, Math.trunc(Number(card.dataset.price) || 0));
+				return sum + price * quantity;
 			}, 0);
 			totalOutput.textContent = money(total);
 		}
 
-		orderForm.addEventListener("change", (event) => {
-			if (event.target.matches('input[name="items"], .order-qty')) {
-				if (itemError) itemError.textContent = "";
-				updateTotal();
-			}
-		});
-		orderForm.addEventListener("input", (event) => {
-			if (event.target.matches(".order-qty")) updateTotal();
+		orderForm.addEventListener("click", (event) => {
+			const button = event.target.closest("[data-quantity-change]");
+			if (!button || !orderForm.contains(button)) return;
+			const card = button.closest("[data-order-item]");
+			const change = Number(button.dataset.quantityChange);
+			if (!card || !Number.isInteger(change)) return;
+
+			const currentQuantity = getOrderCardQuantity(card);
+			const nextQuantity = Math.min(99, Math.max(0, currentQuantity + change));
+			setOrderCardQuantity(card, nextQuantity);
+			if (itemError) itemError.textContent = nextQuantity === 99 ? "Maximum quantity is 99." : "";
+			updateTotal();
 		});
 
 		const requestedItem = new URLSearchParams(window.location.search).get("item");
 		if (requestedItem) {
-			const matchingItem = Array.from(orderForm.querySelectorAll('input[name="items"]'))
-				.find((checkbox) => checkbox.value.toLowerCase() === requestedItem.toLowerCase());
-			if (matchingItem) {
-				matchingItem.checked = true;
-			}
+			const matchingCard = Array.from(orderForm.querySelectorAll("[data-order-item]"))
+				.find((card) => card.dataset.itemName?.toLowerCase() === requestedItem.toLowerCase());
+			if (matchingCard) setOrderCardQuantity(matchingCard, 1);
 		}
 		updateTotal();
 	}
 
 	function getFormItems(form, type) {
 		if (type === "order") {
-			return Array.from(form.querySelectorAll('input[name="items"]:checked')).map((checkbox) => ({
-				name: checkbox.value,
-				price: Number(checkbox.dataset.price),
-				quantity: Number(checkbox.closest(".order-item")?.querySelector(".order-qty")?.value) || 1
-			}));
+			return Array.from(form.querySelectorAll("[data-order-item]"))
+				.map((card) => ({
+					name: card.dataset.itemName || "",
+					price: Math.max(0, Math.trunc(Number(card.dataset.price) || 0)),
+					quantity: getOrderCardQuantity(card)
+				}))
+				.filter((item) => item.quantity > 0);
 		}
 
 		const sizeSelect = form.elements.namedItem("size");
@@ -453,8 +490,8 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (type === "order" && items.length === 0) {
 				const itemError = document.getElementById("item-error");
 				if (itemError) itemError.textContent = "Choose at least one menu item.";
-				const firstCheckbox = form.querySelector('input[name="items"]');
-				if (firstCheckbox) firstCheckbox.focus();
+				const firstIncreaseButton = form.querySelector('[data-order-item] [data-quantity-change="1"]');
+				if (firstIncreaseButton) firstIncreaseButton.focus();
 				return;
 			}
 
@@ -491,14 +528,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
 				orders.push(order);
 				writeSavedOrders(orders);
-				confirmation.textContent = `Request saved. Your reference number is ${id}. The store will confirm availability.`;
+				showOrderConfirmation(confirmation, `Request saved. Your reference number is ${id}. The store will confirm availability.`);
 				form.reset();
 				if (type === "order") {
+					const itemError = form.querySelector("#item-error");
+					if (itemError) itemError.textContent = "";
+					form.querySelectorAll("[data-order-item]").forEach((card) => setOrderCardQuantity(card, 0));
 					if (totalOutput) totalOutput.textContent = money(0);
 				}
 			} catch (error) {
 				console.error("Could not save this order request.", error);
-				confirmation.textContent = "This request could not be saved in this browser. Check that browser storage is enabled and try again.";
+				showOrderConfirmation(confirmation, "This request could not be saved in this browser. Check that browser storage is enabled and try again.");
 			}
 		});
 	});
@@ -1118,4 +1158,39 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	updateStoreStatus();
 	window.setInterval(updateStoreStatus, 60 * 1000);
+});
+
+/* ===== 8. Shared scroll and header effects ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	const header = document.querySelector(".site-header");
+	if (header) {
+		const updateHeaderShadow = () => header.classList.toggle("is-scrolled", window.scrollY > 0);
+		updateHeaderShadow();
+		window.addEventListener("scroll", updateHeaderShadow, { passive: true });
+	}
+
+	const main = document.querySelector("main");
+	const reducedMotion = window.matchMedia
+		? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		: false;
+	if (!main || reducedMotion || !("IntersectionObserver" in window)) return;
+
+	const revealTargets = main.querySelectorAll(
+		"section, .menu-card, .serve-card-link, .review-card, .event-card, .order-item-card, .record-card, .stat, .size-calculator, .form-box, .chart-box, .info-box"
+	);
+	if (revealTargets.length === 0) return;
+
+	const observer = new IntersectionObserver((entries, currentObserver) => {
+		entries.forEach((entry) => {
+			if (!entry.isIntersecting) return;
+			entry.target.classList.add("is-visible");
+			currentObserver.unobserve(entry.target);
+		});
+	}, { threshold: 0.12, rootMargin: "0px 0px -24px 0px" });
+
+	revealTargets.forEach((target) => {
+		target.classList.add("scroll-reveal");
+		observer.observe(target);
+	});
+	document.body.classList.add("motion-reveal-enabled");
 });

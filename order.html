@@ -36,18 +36,126 @@
       <form class="form-box order-form" data-order-type="order" action="#" method="post">
         <h2>Choose menu items</h2>
         <div class="order-item-grid">
-          <label class="order-item"><span><input type="checkbox" name="items" value="₱99 Budget Meal" data-price="99"> ₱99 Budget Meal — ₱99</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of ₱99 Budget Meal"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Lechon Paksiw" data-price="149"> Lechon Paksiw — ₱149</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Lechon Paksiw"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Lechon Meal with Unli Rice" data-price="129"> Lechon Meal with Unli Rice — ₱129</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Lechon Meal with Unli Rice"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Crew Meal: Rice + Lechon" data-price="150"> Crew Meal: Rice + Lechon — ₱150</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Crew Meal: Rice + Lechon"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Crew Meal: Rice + Lechon + Vegetable" data-price="180"> Crew Meal: Rice + Lechon + Vegetable — ₱180</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Crew Meal: Rice + Lechon + Vegetable"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Crew Meal: Rice + Lechon + Vegetable + Dessert" data-price="200"> Crew Meal: Rice + Lechon + Vegetable + Dessert — ₱200</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Crew Meal: Rice + Lechon + Vegetable + Dessert"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Curly Fries Platter" data-price="249"> Curly Fries Platter — ₱249</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Curly Fries Platter"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Crazy Loaded Nachos" data-price="179"> Crazy Loaded Nachos — ₱179</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Crazy Loaded Nachos"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Fruit Salad" data-price="79"> Fruit Salad — ₱79</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Fruit Salad"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Refreshments" data-price="79"> Refreshments — ₱79</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Refreshments"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Lechon Bites" data-price="30"> Lechon Bites — ₱30</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Lechon Bites"></label>
-          <label class="order-item"><span><input type="checkbox" name="items" value="Cheese Sauce" data-price="50"> Cheese Sauce — ₱50</span><input class="order-qty" type="number" min="1" max="99" value="1" aria-label="Quantity of Cheese Sauce"></label>
+          <article class="order-item order-item-card" data-order-item data-item-name="₱99 Budget Meal" data-price="99">
+            <img class="order-item-photo" src="assets/budget-meal.jpg" alt="Budget meal with rice" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">₱99 Budget Meal</h3><p class="order-item-price">₱99</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for ₱99 Budget Meal">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease ₱99 Budget Meal quantity" aria-controls="quantity-budget-meal" disabled>−</button>
+                <output class="order-qty" id="quantity-budget-meal" aria-label="Quantity of ₱99 Budget Meal" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase ₱99 Budget Meal quantity" aria-controls="quantity-budget-meal">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Lechon Paksiw" data-price="149">
+            <img class="order-item-photo" src="assets/lechon-paksiw.jpg" alt="Lechon paksiw" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Lechon Paksiw</h3><p class="order-item-price">₱149</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Lechon Paksiw">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Lechon Paksiw quantity" aria-controls="quantity-lechon-paksiw" disabled>−</button>
+                <output class="order-qty" id="quantity-lechon-paksiw" aria-label="Quantity of Lechon Paksiw" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Lechon Paksiw quantity" aria-controls="quantity-lechon-paksiw">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Lechon Meal with Unli Rice" data-price="129">
+            <img class="order-item-photo" src="assets/unli-rice-meal.jpg" alt="Lechon meal with unlimited rice" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Lechon Meal with Unli Rice</h3><p class="order-item-price">₱129</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Lechon Meal with Unli Rice">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Lechon Meal with Unli Rice quantity" aria-controls="quantity-unli-rice" disabled>−</button>
+                <output class="order-qty" id="quantity-unli-rice" aria-label="Quantity of Lechon Meal with Unli Rice" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Lechon Meal with Unli Rice quantity" aria-controls="quantity-unli-rice">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Crew Meal: Rice + Lechon" data-price="150">
+            <img class="order-item-photo" src="assets/crew-meal-150.jpg" alt="Crew meal with rice and lechon" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Crew Meal: Rice + Lechon</h3><p class="order-item-price">₱150</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Crew Meal: Rice + Lechon">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Crew Meal: Rice + Lechon quantity" aria-controls="quantity-crew-meal" disabled>−</button>
+                <output class="order-qty" id="quantity-crew-meal" aria-label="Quantity of Crew Meal: Rice + Lechon" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Crew Meal: Rice + Lechon quantity" aria-controls="quantity-crew-meal">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Crew Meal: Rice + Lechon + Vegetable" data-price="180">
+            <img class="order-item-photo" src="assets/crew-meal-180.jpg" alt="Crew meal with rice, lechon and vegetables" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Crew Meal: Rice + Lechon + Vegetable</h3><p class="order-item-price">₱180</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Crew Meal: Rice + Lechon + Vegetable">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Crew Meal: Rice + Lechon + Vegetable quantity" aria-controls="quantity-crew-meal-vegetable" disabled>−</button>
+                <output class="order-qty" id="quantity-crew-meal-vegetable" aria-label="Quantity of Crew Meal: Rice + Lechon + Vegetable" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Crew Meal: Rice + Lechon + Vegetable quantity" aria-controls="quantity-crew-meal-vegetable">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Crew Meal: Rice + Lechon + Vegetable + Dessert" data-price="200">
+            <img class="order-item-photo" src="assets/crew-meal-200.jpg" alt="Crew meal with rice, lechon, vegetables and dessert" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Crew Meal: Rice + Lechon + Vegetable + Dessert</h3><p class="order-item-price">₱200</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Crew Meal: Rice + Lechon + Vegetable + Dessert">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Crew Meal: Rice + Lechon + Vegetable + Dessert quantity" aria-controls="quantity-crew-meal-dessert" disabled>−</button>
+                <output class="order-qty" id="quantity-crew-meal-dessert" aria-label="Quantity of Crew Meal: Rice + Lechon + Vegetable + Dessert" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Crew Meal: Rice + Lechon + Vegetable + Dessert quantity" aria-controls="quantity-crew-meal-dessert">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Curly Fries Platter" data-price="249">
+            <img class="order-item-photo" src="assets/curly-fries.jpg" alt="Curly fries platter" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Curly Fries Platter</h3><p class="order-item-price">₱249</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Curly Fries Platter">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Curly Fries Platter quantity" aria-controls="quantity-curly-fries" disabled>−</button>
+                <output class="order-qty" id="quantity-curly-fries" aria-label="Quantity of Curly Fries Platter" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Curly Fries Platter quantity" aria-controls="quantity-curly-fries">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Crazy Loaded Nachos" data-price="179">
+            <img class="order-item-photo" src="assets/loaded-nachos.jpg" alt="Loaded nachos" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Crazy Loaded Nachos</h3><p class="order-item-price">₱179</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Crazy Loaded Nachos">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Crazy Loaded Nachos quantity" aria-controls="quantity-loaded-nachos" disabled>−</button>
+                <output class="order-qty" id="quantity-loaded-nachos" aria-label="Quantity of Crazy Loaded Nachos" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Crazy Loaded Nachos quantity" aria-controls="quantity-loaded-nachos">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Fruit Salad" data-price="79">
+            <img class="order-item-photo" src="assets/fruit-salad.jpg" alt="Fruit salad" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Fruit Salad</h3><p class="order-item-price">₱79</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Fruit Salad">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Fruit Salad quantity" aria-controls="quantity-fruit-salad" disabled>−</button>
+                <output class="order-qty" id="quantity-fruit-salad" aria-label="Quantity of Fruit Salad" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Fruit Salad quantity" aria-controls="quantity-fruit-salad">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Refreshments" data-price="79">
+            <img class="order-item-photo" src="assets/refreshments.jpg" alt="Iced tea and cucumber juice" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Refreshments</h3><p class="order-item-price">₱79</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Refreshments">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Refreshments quantity" aria-controls="quantity-refreshments" disabled>−</button>
+                <output class="order-qty" id="quantity-refreshments" aria-label="Quantity of Refreshments" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Refreshments quantity" aria-controls="quantity-refreshments">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Lechon Bites" data-price="30">
+            <img class="order-item-photo" src="assets/lechon-bites.jpg" alt="Lechon bites" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Lechon Bites</h3><p class="order-item-price">₱30</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Lechon Bites">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Lechon Bites quantity" aria-controls="quantity-lechon-bites" disabled>−</button>
+                <output class="order-qty" id="quantity-lechon-bites" aria-label="Quantity of Lechon Bites" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Lechon Bites quantity" aria-controls="quantity-lechon-bites">+</button>
+              </div>
+            </div>
+          </article>
+          <article class="order-item order-item-card" data-order-item data-item-name="Cheese Sauce" data-price="50">
+            <img class="order-item-photo" src="assets/curly-fries.jpg" alt="Cheese sauce served with fries" loading="lazy">
+            <div class="order-item-content"><div><h3 class="order-item-name">Cheese Sauce</h3><p class="order-item-price">₱50</p></div>
+              <div class="quantity-controls" role="group" aria-label="Quantity controls for Cheese Sauce">
+                <button class="quantity-button" type="button" data-quantity-change="-1" aria-label="Decrease Cheese Sauce quantity" aria-controls="quantity-cheese-sauce" disabled>−</button>
+                <output class="order-qty" id="quantity-cheese-sauce" aria-label="Quantity of Cheese Sauce" aria-live="polite">0</output>
+                <button class="quantity-button" type="button" data-quantity-change="1" aria-label="Increase Cheese Sauce quantity" aria-controls="quantity-cheese-sauce">+</button>
+              </div>
+            </div>
+          </article>
         </div>
         <p id="item-error" class="field-error" role="alert"></p>
         <div class="form-row">
@@ -180,7 +288,15 @@
     </section>
   </main>
 
-  <footer class="site-footer"><address>Casimiro Westville, Ligas 2, Bacoor City, Cavite · Open daily 10 AM to 10 PM</address><p>© 2026 Lechon De Jay</p></footer>
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-column"><h2>Visit us</h2><address>Casimiro Westville,<br>Ligas 2, Bacoor City, Cavite</address></div>
+      <div class="footer-column"><h2>Hours</h2><p>Open daily, 10 AM to 10 PM</p><p>Dine-in and takeout only</p></div>
+      <div class="footer-column"><h2>Payment</h2><p>Cash, GCash and Maya</p></div>
+      <div class="footer-column"><h2>Follow us</h2><a href="https://www.facebook.com/share/1K9S4BzeRE/?mibextid=wwXIfr" target="_blank" rel="noopener">Facebook</a></div>
+    </div>
+    <p class="footer-copyright">© 2026 Lechon De Jay</p>
+  </footer>
   <script src="script.js" defer></script>
 </body>
 </html>
