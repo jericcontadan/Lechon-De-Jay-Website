@@ -1,5 +1,7 @@
 # Project Overview
 
+
+
 Lechon De Jay is a static web-based ordering and management prototype for a Filipino lechon store in Casimiro Westville, Ligas 2, Bacoor City, Cavite. The store is open daily from 10 AM to 10 PM and offers dine-in and takeout.
 
 ## Purpose
@@ -10,11 +12,11 @@ This project presents the store's menu, services, reservation and event-booking 
 
 | Member | Role |
 | --- | --- |
-| Salcedo, Tristan Anjelo A. | To be confirmed |
-| Contadan, Jeric | To be confirmed |
-| Olvina, Drew Carlos R. | To be confirmed |
-| Pascual, Meg-Ryan O. | To be confirmed |
-| Panis, Jayson | To be confirmed |
+| Salcedo, Tristan Anjelo A. | Project Manager |
+| Contadan, Jeric G. | Repository & Deployment Manager |
+| Olvina, Drew Carlos R. | Front-End Developer |
+| Pascual, Meg-Ryan O. | UI/UX Designer |
+| Panis, Jayson T. | Content Writer |
 
 Submitted to: Doc. Mary Joy Viñas
 
@@ -101,3 +103,7 @@ Lechon-De-Jay-Website/
 | Development | Coding and testing | Oct–Nov 2026 |
 | Deployment | GitHub setup and launch | Nov 21–23, 2026 |
 | Submission | Final documentation | Nov 23, 2026 |
+
+
+
+
