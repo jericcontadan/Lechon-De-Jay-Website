@@ -1,6 +1,6 @@
 /* =====================================================================
 	 Lechon De Jay | script.js
-	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Saved orders · 5 Store status
+	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard · 7 Store status
 	 ===================================================================== */
 
 /* ===== Lechon size calculator data ===== */
@@ -18,6 +18,21 @@ const LECHON_SIZE_DATA = [
 	{ name: "Gigantic", serves: "100–110", maxGuests: 110, price: 21000 },
 	{ name: "Titan", serves: "110–130", maxGuests: 130, price: 23000 }
 ];
+
+const ORDERS_STORAGE_KEY = "lechonDeJayOrders";
+const ORDER_STATUSES = ["Pending", "Confirmed", "Ready", "Completed"];
+
+function readSavedOrders() {
+	const stored = localStorage.getItem(ORDERS_STORAGE_KEY);
+	if (!stored) return [];
+	const orders = JSON.parse(stored);
+	if (!Array.isArray(orders)) throw new Error("Saved order data is not a list.");
+	return orders;
+}
+
+function writeSavedOrders(orders) {
+	localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+}
 
 /* ===== 1. Form validation ===== */
 document.addEventListener("DOMContentLoaded", () => {
@@ -272,8 +287,10 @@ document.addEventListener("DOMContentLoaded", () => {
 	const panels = Array.from(document.querySelectorAll(".order-panel"));
 	if (tabs.length === 0 || panels.length === 0) return;
 
-	const ordersKey = "lechonDeJayOrders";
-	const money = (amount) => `₱${Number(amount).toLocaleString("en-PH")}`;
+	const money = (amount) => {
+		const numericAmount = Number(amount);
+		return `₱${(Number.isFinite(numericAmount) ? numericAmount : 0).toLocaleString("en-PH")}`;
+	};
 	const orderForm = document.querySelector('[data-order-type="order"]');
 	const totalOutput = document.getElementById("order-total");
 
@@ -387,14 +404,6 @@ document.addEventListener("DOMContentLoaded", () => {
 		updateTotal();
 	}
 
-	function readOrders() {
-		const stored = localStorage.getItem(ordersKey);
-		if (!stored) return [];
-		const orders = JSON.parse(stored);
-		if (!Array.isArray(orders)) throw new Error("Saved order data is not a list.");
-		return orders;
-	}
-
 	function getFormItems(form, type) {
 		if (type === "order") {
 			return Array.from(form.querySelectorAll('input[name="items"]:checked')).map((checkbox) => ({
@@ -450,7 +459,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 
 			try {
-				const orders = readOrders();
+				const orders = readSavedOrders();
 				const lastNumber = orders.reduce((max, order) => {
 					const match = typeof order.id === "string" && order.id.match(/^LDJ-(\d+)$/);
 					return match ? Math.max(max, Number(match[1])) : max;
@@ -462,6 +471,7 @@ document.addEventListener("DOMContentLoaded", () => {
 					type,
 					items,
 					total,
+					createdAt: new Date().toISOString(),
 					date: form.elements.namedItem("date").value,
 					status: "Pending",
 					name: form.elements.namedItem("name").value.trim(),
@@ -480,7 +490,7 @@ document.addEventListener("DOMContentLoaded", () => {
 				}
 
 				orders.push(order);
-				localStorage.setItem(ordersKey, JSON.stringify(orders));
+				writeSavedOrders(orders);
 				confirmation.textContent = `Request saved. Your reference number is ${id}. The store will confirm availability.`;
 				form.reset();
 				if (type === "order") {
@@ -494,12 +504,15 @@ document.addEventListener("DOMContentLoaded", () => {
 	});
 });
 
-/* ===== Lechon size calculators ===== */
+/* ===== 4. Lechon size calculators ===== */
 document.addEventListener("DOMContentLoaded", () => {
 	const calculators = Array.from(document.querySelectorAll("[data-size-calculator]"));
 	if (calculators.length === 0) return;
 
-	const money = (amount) => `₱${Number(amount).toLocaleString("en-PH")}`;
+	const money = (amount) => {
+		const numericAmount = Number(amount);
+		return `₱${(Number.isFinite(numericAmount) ? numericAmount : 0).toLocaleString("en-PH")}`;
+	};
 	calculators.forEach((calculator) => {
 		const form = calculator.closest("form");
 		const guestsInput = calculator.querySelector("[data-calculator-guests]")
@@ -558,19 +571,49 @@ document.addEventListener("DOMContentLoaded", () => {
 	});
 });
 
-/* ===== 4. Saved orders ===== */
+/* ===== 5. Saved order tracker ===== */
 document.addEventListener("DOMContentLoaded", () => {
 	const host = document.getElementById("saved-orders");
 	if (!host) return;
 
 	function formatPesos(amount) {
-		return `₱${Number(amount).toLocaleString("en-PH")}`;
+		const total = Number(amount);
+		return `₱${(Number.isFinite(total) ? total : 0).toLocaleString("en-PH")}`;
 	}
 
-	try {
-		const stored = localStorage.getItem("lechonDeJayOrders");
-		const orders = stored ? JSON.parse(stored) : [];
-		if (!Array.isArray(orders)) throw new Error("Saved order data is not a list.");
+	function showError(message) {
+		host.replaceChildren();
+		const error = document.createElement("p");
+		error.className = "field-error";
+		error.textContent = message;
+		host.append(error);
+	}
+
+	function cancelOrder(orderId) {
+		if (!window.confirm("Cancel this pending order?")) return;
+		try {
+			const orders = readSavedOrders();
+			const order = orders.find((savedOrder) => savedOrder && savedOrder.id === orderId);
+			if (!order || order.status !== "Pending") return;
+			order.status = "Cancelled";
+			writeSavedOrders(orders);
+			renderSavedOrders();
+		} catch (error) {
+			console.error("Could not cancel this order.", error);
+			showError("This order could not be cancelled in this browser.");
+		}
+	}
+
+	function renderSavedOrders() {
+		host.replaceChildren();
+		let orders;
+		try {
+			orders = readSavedOrders();
+		} catch (error) {
+			console.error("Could not read saved orders.", error);
+			showError("Saved orders could not be read from this browser.");
+			return;
+		}
 
 		if (orders.length === 0) {
 			const empty = document.createElement("p");
@@ -580,45 +623,477 @@ document.addEventListener("DOMContentLoaded", () => {
 			return;
 		}
 
-		const wrap = document.createElement("div");
-		wrap.className = "table-wrap";
-		const table = document.createElement("table");
-		table.className = "data";
-		const thead = document.createElement("thead");
-		const header = document.createElement("tr");
-		["Order ID", "Type", "Date", "Total", "Status"].forEach((label) => {
-			const cell = document.createElement("th");
-			cell.scope = "col";
-			cell.textContent = label;
-			header.append(cell);
-		});
-		thead.append(header);
-		table.append(thead);
-
-		const tbody = document.createElement("tbody");
 		orders.slice().reverse().forEach((order) => {
 			if (!order || typeof order !== "object") return;
-			const row = document.createElement("tr");
-			[order.id, order.type, order.date, formatPesos(order.total), order.status].forEach((value) => {
-				const cell = document.createElement("td");
-				cell.textContent = String(value ?? "");
-				row.append(cell);
-			});
-			tbody.append(row);
+			const card = document.createElement("article");
+			card.className = "record-card";
+
+			const header = document.createElement("div");
+			header.className = "record-head";
+			const title = document.createElement("h2");
+			title.textContent = String(order.id || "Saved order");
+			const status = typeof order.status === "string" && order.status ? order.status : "Pending";
+			const badge = document.createElement("span");
+			badge.className = `status status-${status.toLowerCase().replace(/\s+/g, "-")}`;
+			badge.textContent = status;
+			header.append(title, badge);
+			card.append(header);
+
+			const meta = document.createElement("p");
+			meta.className = "record-meta";
+			const details = [order.type, order.date, order.time].filter(Boolean).map(String);
+			if (order.orderType) details.push(String(order.orderType));
+			if (order.eventType) details.push(String(order.eventType));
+			meta.textContent = details.join(" · ");
+			card.append(meta);
+
+			const items = document.createElement("ul");
+			items.className = "record-items";
+			if (Array.isArray(order.items)) {
+				order.items.forEach((item) => {
+					if (!item || typeof item !== "object" || !item.name) return;
+					const quantity = Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0
+						? Number(item.quantity)
+						: 1;
+					const price = Number(item.price);
+					const lineTotal = Number.isFinite(price) ? price * quantity : 0;
+					const listItem = document.createElement("li");
+					listItem.textContent = `${String(item.name)} × ${quantity} — ${formatPesos(lineTotal)}`;
+					items.append(listItem);
+				});
+			}
+			if (items.childElementCount === 0) {
+				const listItem = document.createElement("li");
+				listItem.textContent = "No item details saved for this order.";
+				items.append(listItem);
+			}
+			card.append(items);
+
+			const total = document.createElement("p");
+			total.className = "record-meta";
+			total.textContent = `Total: ${formatPesos(order.total)}`;
+			card.append(total);
+
+			if (status === "Cancelled") {
+				const cancelled = document.createElement("p");
+				cancelled.className = "record-meta";
+				cancelled.textContent = "This order was cancelled.";
+				card.append(cancelled);
+			} else {
+				const progress = document.createElement("ol");
+				progress.className = "progress";
+				progress.setAttribute("aria-label", "Order status progress");
+				const currentStep = ORDER_STATUSES.indexOf(status);
+				ORDER_STATUSES.forEach((step, index) => {
+					const progressStep = document.createElement("li");
+					progressStep.textContent = step;
+					if (index < currentStep) progressStep.classList.add("done");
+					if (index === currentStep) {
+						progressStep.classList.add("current");
+						progressStep.setAttribute("aria-current", "step");
+					}
+					progress.append(progressStep);
+				});
+				card.append(progress);
+			}
+
+			if (status === "Pending" && order.id) {
+				const actions = document.createElement("div");
+				actions.className = "record-actions";
+				const cancel = document.createElement("button");
+				cancel.type = "button";
+				cancel.className = "btn btn-danger btn-sm";
+				cancel.textContent = "Cancel order";
+				cancel.setAttribute("aria-label", `Cancel order ${String(order.id)}`);
+				cancel.addEventListener("click", () => cancelOrder(order.id));
+				actions.append(cancel);
+				card.append(actions);
+			}
+			host.append(card);
 		});
-		table.append(tbody);
-		wrap.append(table);
-		host.append(wrap);
-	} catch (error) {
-		console.error("Could not read saved orders.", error);
-		const message = document.createElement("p");
-		message.className = "field-error";
-		message.textContent = "Saved orders could not be read from this browser.";
-		host.append(message);
 	}
+
+	renderSavedOrders();
+	window.addEventListener("storage", (event) => {
+		if (event.key === ORDERS_STORAGE_KEY) renderSavedOrders();
+	});
 });
 
-/* ===== 5. Store status ===== */
+/* ===== 6. Admin dashboard ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	if (!document.body || document.body.dataset.page !== "admin") return;
+
+	const pinForm = document.getElementById("admin-pin-form");
+	const pinInput = document.getElementById("admin-pin");
+	const pinError = document.getElementById("admin-pin-error");
+	const dashboard = document.getElementById("admin-dashboard");
+	const feedback = document.getElementById("admin-feedback");
+	if (!pinForm || !pinInput || !pinError || !dashboard || !feedback) return;
+
+	// This demo PIN is not real security; a real site needs a server-side login.
+	const demoPin = "2026";
+	const money = (amount) => {
+		const numericAmount = Number(amount);
+		return `₱${(Number.isFinite(numericAmount) ? numericAmount : 0).toLocaleString("en-PH")}`;
+	};
+	const svgNamespace = "http://www.w3.org/2000/svg";
+	const metricElements = {
+		today: document.getElementById("metric-orders-today"),
+		sales: document.getElementById("metric-total-sales"),
+		average: document.getElementById("metric-average-order"),
+		pending: document.getElementById("metric-pending-orders")
+	};
+	const chart = document.getElementById("sales-chart");
+	const topItemsList = document.getElementById("top-items");
+	const orderTypeList = document.getElementById("orders-by-type");
+	const recentOrdersBody = document.getElementById("recent-orders");
+	const loadDemoButton = document.getElementById("load-demo-data");
+	const clearDataButton = document.getElementById("clear-admin-data");
+	const demoNotice = document.getElementById("demo-data-notice");
+
+	function manilaDateString(date = new Date()) {
+		const parts = new Intl.DateTimeFormat("en-US", {
+			timeZone: "Asia/Manila",
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit"
+		}).formatToParts(date);
+		const part = (type) => parts.find((value) => value.type === type)?.value || "";
+		return `${part("year")}-${part("month")}-${part("day")}`;
+	}
+
+	function dateDaysAgo(daysAgo) {
+		const [year, month, day] = manilaDateString().split("-").map(Number);
+		return new Date(Date.UTC(year, month - 1, day - daysAgo)).toISOString().slice(0, 10);
+	}
+
+	function orderActivityDate(order) {
+		if (typeof order.createdAt === "string" && order.createdAt) {
+			const createdAt = new Date(order.createdAt);
+			if (Number.isFinite(createdAt.getTime())) return manilaDateString(createdAt);
+		}
+		return String(order.date || "");
+	}
+
+	function createSvgElement(tagName, attributes = {}) {
+		const element = document.createElementNS(svgNamespace, tagName);
+		Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, String(value)));
+		return element;
+	}
+
+	function setMetric(element, value) {
+		if (element) element.textContent = value;
+	}
+
+	function renderSalesChart(orders) {
+		if (!chart) return;
+		chart.replaceChildren();
+		const dates = Array.from({ length: 7 }, (_, index) => dateDaysAgo(6 - index));
+		const dailySales = new Map(dates.map((date) => [date, 0]));
+		orders.forEach((order) => {
+			if (!order || order.status === "Cancelled" || !dailySales.has(orderActivityDate(order))) return;
+			const total = Number(order.total);
+			const activityDate = orderActivityDate(order);
+			if (Number.isFinite(total)) dailySales.set(activityDate, dailySales.get(activityDate) + total);
+		});
+		const values = dates.map((date) => dailySales.get(date));
+		const maxSales = Math.max(...values, 1);
+		const chartTop = 34;
+		const baseline = 218;
+		const chartHeight = baseline - chartTop;
+		const chartWidth = 720;
+		const startX = 64;
+		const slotWidth = 88;
+		const barWidth = 44;
+		const title = createSvgElement("title", { id: "sales-chart-title" });
+		title.textContent = "Sales for the last seven days";
+		const description = createSvgElement("desc", { id: "sales-chart-description" });
+		description.textContent = `Sales from ${dates[0]} through ${dates[6]}, excluding cancelled orders.`;
+		chart.append(title, description);
+		chart.append(createSvgElement("line", {
+			x1: startX - 10, y1: baseline, x2: chartWidth - 16, y2: baseline,
+			stroke: "#3B1F14", "stroke-width": 2
+		}));
+
+		dates.forEach((date, index) => {
+			const value = dailySales.get(date);
+			const barHeight = value === 0 ? 0 : Math.max(2, (value / maxSales) * chartHeight);
+			const x = startX + index * slotWidth;
+			const y = baseline - barHeight;
+			const rect = createSvgElement("rect", {
+				x: x + (slotWidth - barWidth) / 2,
+				y,
+				width: barWidth,
+				height: barHeight,
+				rx: 4,
+				fill: "#B5361B"
+			});
+			const tooltip = createSvgElement("title");
+			tooltip.textContent = `${date}: ${money(value)}`;
+			rect.append(tooltip);
+			chart.append(rect);
+
+			const valueLabel = createSvgElement("text", {
+				x: x + slotWidth / 2,
+				y: Math.max(22, y - 6),
+				"text-anchor": "middle",
+				"font-size": 10,
+				fill: "#3B1F14"
+			});
+			valueLabel.textContent = money(value);
+			chart.append(valueLabel);
+
+			const dateLabel = createSvgElement("text", {
+				x: x + slotWidth / 2,
+				y: baseline + 22,
+				"text-anchor": "middle",
+				"font-size": 11,
+				fill: "#3B1F14"
+			});
+			dateLabel.textContent = new Intl.DateTimeFormat("en-PH", {
+				timeZone: "Asia/Manila",
+				month: "short",
+				day: "numeric"
+			}).format(new Date(`${date}T12:00:00+08:00`));
+			chart.append(dateLabel);
+		});
+	}
+
+	function renderTopItems(orders) {
+		if (!topItemsList) return;
+		topItemsList.replaceChildren();
+		const counts = new Map();
+		orders.filter((order) => order && order.status !== "Cancelled").forEach((order) => {
+			if (!Array.isArray(order.items)) return;
+			order.items.forEach((item) => {
+				if (!item || typeof item.name !== "string") return;
+				const quantity = Number(item.quantity);
+				if (!Number.isFinite(quantity) || quantity <= 0) return;
+				counts.set(item.name, (counts.get(item.name) || 0) + quantity);
+			});
+		});
+		const topItems = Array.from(counts.entries()).sort((first, second) => second[1] - first[1]).slice(0, 5);
+		if (topItems.length === 0) {
+			const empty = document.createElement("li");
+			empty.textContent = "No item details available.";
+			topItemsList.append(empty);
+			return;
+		}
+		topItems.forEach(([name, quantity]) => {
+			const item = document.createElement("li");
+			item.textContent = `${name} — ${quantity} ordered`;
+			topItemsList.append(item);
+		});
+	}
+
+	function renderOrderTypes(orders) {
+		if (!orderTypeList) return;
+		orderTypeList.replaceChildren();
+		const counts = { order: 0, reservation: 0, event: 0 };
+		orders.forEach((order) => {
+			if (order && Object.prototype.hasOwnProperty.call(counts, order.type)) counts[order.type] += 1;
+		});
+		Object.entries(counts).forEach(([type, count]) => {
+			const item = document.createElement("li");
+			item.textContent = `${type.charAt(0).toUpperCase()}${type.slice(1)}: ${count}`;
+			orderTypeList.append(item);
+		});
+	}
+
+	function setOrderStatus(orderId, status) {
+		if (!ORDER_STATUSES.includes(status)) return;
+		try {
+			const orders = readSavedOrders();
+			const order = orders.find((savedOrder) => savedOrder && savedOrder.id === orderId);
+			if (!order) throw new Error(`Saved order ${orderId} was not found.`);
+			order.status = status;
+			writeSavedOrders(orders);
+			renderDashboard();
+			feedback.textContent = `${orderId} status updated to ${status}.`;
+		} catch (error) {
+			console.error("Could not update order status.", error);
+			feedback.textContent = "The order status could not be saved in this browser.";
+		}
+	}
+
+	function renderRecentOrders(orders) {
+		if (!recentOrdersBody) return;
+		recentOrdersBody.replaceChildren();
+		const recentOrders = orders.filter((order) => order && typeof order === "object").slice().sort((first, second) => {
+			return String(second.createdAt || second.date || "").localeCompare(String(first.createdAt || first.date || ""))
+				|| String(second.id || "").localeCompare(String(first.id || ""));
+		}).slice(0, 10);
+		if (recentOrders.length === 0) {
+			const row = document.createElement("tr");
+			const cell = document.createElement("td");
+			cell.colSpan = 6;
+			cell.textContent = "No orders saved in this browser.";
+			row.append(cell);
+			recentOrdersBody.append(row);
+			return;
+		}
+
+		recentOrders.forEach((order) => {
+			if (!order || typeof order !== "object") return;
+			const row = document.createElement("tr");
+			const type = `${String(order.type || "Order")}${order.demo ? " · Demo" : ""}`;
+			[String(order.id || ""), type, String(order.date || ""), money(order.total)].forEach((value) => {
+				const cell = document.createElement("td");
+				cell.textContent = value;
+				row.append(cell);
+			});
+
+			const statusCell = document.createElement("td");
+			statusCell.textContent = String(order.status || "Pending");
+			row.append(statusCell);
+			const actionsCell = document.createElement("td");
+			const actions = document.createElement("div");
+			actions.className = "admin-actions";
+			if (order.status === "Cancelled") {
+				actions.textContent = "No actions";
+			} else {
+				ORDER_STATUSES.forEach((status) => {
+					const button = document.createElement("button");
+					button.type = "button";
+					button.className = `btn btn-sm ${order.status === status ? "btn-primary" : "btn-outline"}`;
+					button.textContent = status;
+					button.setAttribute("aria-label", `Set ${String(order.id)} status to ${status}`);
+					button.setAttribute("aria-pressed", String(order.status === status));
+					button.addEventListener("click", () => setOrderStatus(order.id, status));
+					actions.append(button);
+				});
+			}
+			actionsCell.append(actions);
+			row.append(actionsCell);
+			recentOrdersBody.append(row);
+		});
+	}
+
+	function renderDashboard() {
+		let orders;
+		try {
+			orders = readSavedOrders();
+		} catch (error) {
+			console.error("Could not read orders for the admin dashboard.", error);
+			feedback.textContent = "Orders could not be read from this browser.";
+			return;
+		}
+
+		const today = manilaDateString();
+		const salesOrders = orders.filter((order) => order && order.status !== "Cancelled");
+		const totalSales = salesOrders.reduce((sum, order) => {
+			const total = Number(order.total);
+			return sum + (Number.isFinite(total) ? total : 0);
+		}, 0);
+		setMetric(metricElements.today, String(orders.filter((order) => order && orderActivityDate(order) === today).length));
+		setMetric(metricElements.sales, money(totalSales));
+		setMetric(metricElements.average, money(salesOrders.length ? totalSales / salesOrders.length : 0));
+		setMetric(metricElements.pending, String(orders.filter((order) => order && order.status === "Pending").length));
+
+		if (demoNotice) demoNotice.hidden = !orders.some((order) => order && order.demo === true);
+		if (loadDemoButton) loadDemoButton.hidden = orders.length !== 0;
+		renderSalesChart(orders);
+		renderTopItems(orders);
+		renderOrderTypes(orders);
+		renderRecentOrders(orders);
+	}
+
+	function createDemoOrders() {
+		const menuItems = [
+			{ name: "₱99 Budget Meal", price: 99 },
+			{ name: "Lechon Paksiw", price: 149 },
+			{ name: "Lechon Meal with Unli Rice", price: 129 },
+			{ name: "Curly Fries Platter", price: 249 },
+			{ name: "Fruit Salad", price: 79 }
+		];
+		const eventTypes = ["Birthday", "Wedding", "Christening", "Corporate", "Fiesta", "Other"];
+		const statuses = ["Pending", "Confirmed", "Ready", "Completed"];
+		const times = ["10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM", "6:00 PM", "8:00 PM", "9:00 PM"];
+		return Array.from({ length: 30 }, (_, index) => {
+			const type = ["order", "reservation", "event"][index % 3];
+			const orderDate = dateDaysAgo(index % 7);
+			let items;
+			let eventType;
+			if (type === "reservation" || type === "event") {
+				const size = LECHON_SIZE_DATA[(index * 3) % LECHON_SIZE_DATA.length];
+				items = [{ name: `${type === "reservation" ? "Whole Lechon" : "Lechon"}: ${size.name}`, price: size.price, quantity: 1 }];
+				if (type === "event") eventType = eventTypes[index % eventTypes.length];
+			} else {
+				const item = menuItems[index % menuItems.length];
+				items = [{ ...item, quantity: (index % 3) + 1 }];
+			}
+			const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+			return {
+				id: `LDJ-DEMO-${String(index + 1).padStart(3, "0")}`,
+				type,
+				items,
+				total,
+				date: orderDate,
+				createdAt: `${orderDate}T12:00:00+08:00`,
+				status: statuses[index % statuses.length],
+				name: `Demo Customer ${String(index + 1).padStart(2, "0")}`,
+				time: times[index % times.length],
+				payment: index % 2 === 0 ? "Cash" : "GCash",
+				eventType,
+				guests: type === "event" ? 25 + ((index * 7) % 80) : undefined,
+				demo: true
+			};
+		});
+	}
+
+	pinForm.addEventListener("submit", (event) => {
+		event.preventDefault();
+		if (pinInput.value !== demoPin) {
+			pinError.textContent = "Incorrect demo PIN. Try again.";
+			pinInput.value = "";
+			pinInput.focus();
+			return;
+		}
+		pinError.textContent = "";
+		pinForm.hidden = true;
+		dashboard.hidden = false;
+		feedback.textContent = "";
+		renderDashboard();
+	});
+
+	if (loadDemoButton) {
+		loadDemoButton.addEventListener("click", () => {
+			try {
+				if (readSavedOrders().length > 0) {
+					feedback.textContent = "Demo data can only be loaded when there are no saved orders.";
+					renderDashboard();
+					return;
+				}
+				writeSavedOrders(createDemoOrders());
+				renderDashboard();
+				feedback.textContent = "30 demo orders have been added to this browser.";
+			} catch (error) {
+				console.error("Could not load demo orders.", error);
+				feedback.textContent = "Demo orders could not be saved in this browser.";
+			}
+		});
+	}
+
+	if (clearDataButton) {
+		clearDataButton.addEventListener("click", () => {
+			if (!window.confirm("Clear all saved orders and demo data from this browser?")) return;
+			try {
+				writeSavedOrders([]);
+				renderDashboard();
+				feedback.textContent = "All local orders and demo data have been cleared.";
+			} catch (error) {
+				console.error("Could not clear saved orders.", error);
+				feedback.textContent = "Orders could not be cleared from this browser.";
+			}
+		});
+	}
+
+	window.addEventListener("storage", (event) => {
+		if (event.key === ORDERS_STORAGE_KEY && !dashboard.hidden) renderDashboard();
+	});
+});
+
+/* ===== 7. Store status ===== */
 document.addEventListener("DOMContentLoaded", () => {
 	const status = document.getElementById("store-status");
 	if (!status) return;

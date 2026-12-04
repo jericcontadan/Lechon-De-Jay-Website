@@ -16,22 +16,63 @@
 
   <header class="site-header"><div class="header-inner">
     <a class="logo" href="index.html"><img src="assets/logo.jpg" alt="Lechon De Jay logo">Lechon De Jay</a><input class="nav-check" type="checkbox" id="nav-admin" aria-label="Toggle navigation"><label class="nav-toggle" for="nav-admin">☰ Menu</label>
-    <div class="header-menu"><nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><a href="menu.html">Menu</a><a href="gallery.html">Gallery</a><a href="contact.html">Contact</a><a href="order.html">Order</a><a href="login.html">Login</a><a href="register.html">Register</a><a href="orders.html">Orders</a><a href="profile.html">Profile</a><a class="active" href="admin.html" aria-current="page">Admin</a></nav></div>
+    <div class="header-menu"><nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="about.html">About</a><a href="menu.html">Menu</a><a href="gallery.html">Gallery</a><a href="contact.html">Contact</a><a href="order.html">Order</a><a href="login.html">Login</a><a href="register.html">Register</a><a href="orders.html">Orders</a><a href="profile.html">Profile</a></nav></div>
   </div></header>
 
   <main id="main" class="container">
-    <h1 class="page-title">Admin Area</h1>
-    <p class="note">Demo only – no real data is saved. This admin area does not process or update live records.</p>
-    <div class="admin-layout">
-      <nav class="admin-tabs" aria-label="Admin sections"><a class="active" href="#overview">Overview</a><a href="#orders">Orders</a><a href="#reservations">Reservations</a><a href="#menu-management">Menu</a><a href="#reports">Reports</a></nav>
-      <section class="admin-panel" id="overview">
-        <h2>Overview</h2>
-        <div class="stat-grid"><article class="stat"><p class="num">8</p><p class="lbl">Sample orders today</p></article><article class="stat"><p class="num">3</p><p class="lbl">Pending requests</p></article><article class="stat"><p class="num">₱12,450</p><p class="lbl">Sample sales</p></article></div>
-        <h2 id="orders">Recent orders</h2>
-        <div class="table-wrap"><table class="data"><thead><tr><th>Order</th><th>Customer</th><th>Items</th><th>Status</th></tr></thead><tbody><tr><td>LDJ-2026-014</td><td>Sample Customer</td><td>Budget Meal × 2</td><td>Preparing</td></tr><tr><td>LDJ-2026-013</td><td>Sample Customer 2</td><td>Lechon Paksiw × 1</td><td>Confirmed</td></tr></tbody></table></div>
-        <h2 id="reservations">Reservations</h2><p>Sample upcoming reservation: Lechon Baboy: Regular · October 18, 2026.</p>
-        <h2 id="menu-management">Menu</h2><p>Menu edits are not available in this static prototype. See the <a href="menu.html">menu page</a>.</p>
-        <h2 id="reports">Reports</h2><p>Sample report data only. Live analytics are unavailable on this static site.</p>
+    <h1 class="page-title">Admin Dashboard</h1>
+    <p class="note">Demo only. This dashboard reads and updates orders saved in this browser; it is not connected to a store server.</p>
+    <form class="form-box auth-box" id="admin-pin-form">
+      <h2>Enter the demo PIN</h2>
+      <label for="admin-pin">Demo PIN
+        <input id="admin-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" required>
+      </label>
+      <p class="field-error" id="admin-pin-error" role="alert" aria-live="assertive"></p>
+      <button class="btn btn-primary" type="submit">Unlock dashboard</button>
+    </form>
+    <p class="form-status" id="admin-feedback" role="status" aria-live="polite"></p>
+
+    <div class="admin-dashboard" id="admin-dashboard" hidden>
+      <p class="demo-box" id="demo-data-notice" hidden>Demo data is active. These sample orders and analytics are not real sales.</p>
+      <div class="admin-toolbar">
+        <button class="btn btn-outline" id="load-demo-data" type="button" hidden>Load demo data</button>
+        <button class="btn btn-danger" id="clear-admin-data" type="button">Clear data</button>
+      </div>
+
+      <section aria-labelledby="analytics-title">
+        <h2 id="analytics-title">Analytics</h2>
+        <div class="stat-grid">
+          <article class="stat"><p class="num" id="metric-orders-today">0</p><p class="lbl">Orders today</p></article>
+          <article class="stat"><p class="num" id="metric-total-sales">₱0</p><p class="lbl">Total sales</p></article>
+          <article class="stat"><p class="num" id="metric-average-order">₱0</p><p class="lbl">Average order</p></article>
+          <article class="stat"><p class="num" id="metric-pending-orders">0</p><p class="lbl">Pending orders</p></article>
+        </div>
+      </section>
+
+      <div class="admin-analytics-grid">
+        <section class="chart-box sales-chart-box" aria-labelledby="sales-chart-heading">
+          <h2 id="sales-chart-heading">Sales for the last 7 days</h2>
+          <svg id="sales-chart" viewBox="0 0 720 260" role="img" aria-labelledby="sales-chart-title sales-chart-description"></svg>
+        </section>
+        <section class="chart-box" aria-labelledby="top-items-heading">
+          <h2 id="top-items-heading">Top 5 items</h2>
+          <ol id="top-items"></ol>
+        </section>
+        <section class="chart-box" aria-labelledby="orders-by-type-heading">
+          <h2 id="orders-by-type-heading">Orders by type</h2>
+          <ul id="orders-by-type"></ul>
+        </section>
+      </div>
+
+      <section class="admin-panel" aria-labelledby="recent-orders-heading">
+        <h2 id="recent-orders-heading">Recent orders</h2>
+        <p class="note">Status changes are saved in this browser and appear on the order tracker.</p>
+        <div class="table-wrap">
+          <table class="data">
+            <thead><tr><th scope="col">Order</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Update status</th></tr></thead>
+            <tbody id="recent-orders"></tbody>
+          </table>
+        </div>
       </section>
     </div>
   </main>

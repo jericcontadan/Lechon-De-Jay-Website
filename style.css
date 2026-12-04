@@ -223,7 +223,7 @@ table.data td .small { font-size: .8rem; color: #5a4a42; }
 .record-actions { display: flex; gap: var(--s1); flex-wrap: wrap; margin-top: var(--s1); }
 .status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .82rem; font-weight: 700; white-space: nowrap; }
 .status-received, .status-pending { background: var(--gold); color: var(--brown); }
-.status-confirmed, .status-preparing, .status-ready-for-pickup { background: var(--brown); color: #fff; }
+.status-confirmed, .status-preparing, .status-ready, .status-ready-for-pickup { background: var(--brown); color: #fff; }
 .status-completed { background: var(--green); color: #fff; }
 .status-cancelled, .status-declined { background: var(--red); color: #fff; }
 ol.progress { list-style: none; display: flex; gap: 4px; margin: var(--s1) 0; flex-wrap: wrap; }
@@ -246,7 +246,14 @@ ol.progress li.current { background: var(--gold); border-color: var(--brown); co
 .stat .num { font-family: "Playfair Display", Georgia, serif; font-size: 1.8rem; color: var(--red); line-height: 1.1; }
 .stat .lbl { font-size: .85rem; font-weight: 600; }
 .chart-box { background: #fff; border: 3px solid var(--brown); padding: var(--s1); margin-bottom: var(--s2); }
-.chart-box canvas { display: block; max-width: 100%; }
+.chart-box svg { display: block; width: 100%; height: auto; }
+.admin-dashboard { min-width: 0; }
+.admin-toolbar, .admin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1); }
+.admin-toolbar { margin-bottom: var(--s2); }
+.admin-analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s2); }
+.sales-chart-box { grid-column: 1 / -1; }
+.chart-box ol, .chart-box ul { padding-left: var(--s3); }
+.admin-actions { min-width: 270px; }
 .cal-nav { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s1); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: var(--s2); }
 .cal-head { font-weight: 700; text-align: center; background: var(--brown); color: var(--white); padding: 4px; border-radius: 4px; font-size: .85rem; }
