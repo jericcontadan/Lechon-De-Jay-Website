@@ -297,6 +297,28 @@ document.addEventListener("DOMContentLoaded", () => {
 	const requestedTab = new URLSearchParams(window.location.search).get("tab");
 	switchTab(["order", "reserve", "event"].includes(requestedTab) ? requestedTab : "order", false);
 
+	/* Event type selection */
+	const eventForm = document.querySelector('[data-order-type="event"]');
+	const eventTypeSelect = eventForm?.querySelector('select[name="eventType"]');
+	const eventCards = Array.from(document.querySelectorAll(".event-card[data-event-type]"));
+	if (eventForm && eventTypeSelect && eventCards.length > 0) {
+		function updateEventCardSelection() {
+			eventCards.forEach((card) => {
+				card.setAttribute("aria-pressed", String(card.dataset.eventType === eventTypeSelect.value));
+			});
+		}
+
+		eventCards.forEach((card) => {
+			card.addEventListener("click", () => {
+				if (!card.dataset.eventType) return;
+				eventTypeSelect.value = card.dataset.eventType;
+				eventTypeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+			});
+		});
+		eventTypeSelect.addEventListener("change", updateEventCardSelection);
+		updateEventCardSelection();
+	}
+
 	if (orderForm && totalOutput) {
 		const itemError = document.getElementById("item-error");
 		const selectedItems = () => Array.from(orderForm.querySelectorAll('input[name="items"]:checked'));

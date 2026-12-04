@@ -102,8 +102,52 @@
         <h2>Book an Event</h2>
         <p class="note">Tell us about your celebration. Staff will confirm availability.</p>
         <div class="form-row">
-          <label>Event type <select name="eventType" required><option value="">Choose one</option><option>Birthday</option><option>Wedding</option><option>Baptism</option><option>Fiesta</option><option>Office event</option><option>Other</option></select></label>
+          <label>Event type <select name="eventType" required><option value="">Choose one</option><option>Birthday</option><option>Wedding</option><option>Christening</option><option>Corporate</option><option>Fiesta</option><option>Other</option></select></label>
           <label>Number of guests <input type="number" name="guests" min="10" max="500" required></label>
+        </div>
+        <div class="event-card-grid" role="group" aria-label="Choose an event type">
+          <button class="event-card" type="button" data-event-type="Birthday" aria-pressed="false">
+            <span class="event-card-title">Birthday</span>
+            <span>A joyful meal for a family or friends' celebration.</span>
+            <span><strong>Includes:</strong> Lechon and sauce, chopping and plating; extra dishes on request.</span>
+            <span><strong>Suggested for 25–30 guests:</strong> Regular lechon, serves 25–30.</span>
+            <span class="event-card-price">Package price: [₱____]</span>
+          </button>
+          <button class="event-card" type="button" data-event-type="Wedding" aria-pressed="false">
+            <span class="event-card-title">Wedding</span>
+            <span>A celebratory centerpiece for your reception.</span>
+            <span><strong>Includes:</strong> Lechon and sauce, chopping and plating; extra dishes on request.</span>
+            <span><strong>Suggested for 100–110 guests:</strong> Gigantic lechon, serves 100–110.</span>
+            <span class="event-card-price">Package price: [₱____]</span>
+          </button>
+          <button class="event-card" type="button" data-event-type="Christening" aria-pressed="false">
+            <span class="event-card-title">Christening</span>
+            <span>A welcoming feast for a special family milestone.</span>
+            <span><strong>Includes:</strong> Lechon and sauce, chopping and plating; extra dishes on request.</span>
+            <span><strong>Suggested for 30–35 guests:</strong> Medium 1 lechon, serves 30–35.</span>
+            <span class="event-card-price">Package price: [₱____]</span>
+          </button>
+          <button class="event-card" type="button" data-event-type="Corporate" aria-pressed="false">
+            <span class="event-card-title">Corporate</span>
+            <span>A hearty option for team gatherings and company occasions.</span>
+            <span><strong>Includes:</strong> Lechon and sauce, chopping and plating; extra dishes on request.</span>
+            <span><strong>Suggested for 45–50 guests:</strong> Large lechon, serves 45–50.</span>
+            <span class="event-card-price">Package price: [₱____]</span>
+          </button>
+          <button class="event-card" type="button" data-event-type="Fiesta" aria-pressed="false">
+            <span class="event-card-title">Fiesta</span>
+            <span>A generous centerpiece for a neighborhood celebration.</span>
+            <span><strong>Includes:</strong> Lechon and sauce, chopping and plating; extra dishes on request.</span>
+            <span><strong>Suggested for 75–80 guests:</strong> Super Jumbo lechon, serves 75–80.</span>
+            <span class="event-card-price">Package price: [₱____]</span>
+          </button>
+          <button class="event-card" type="button" data-event-type="Other" aria-pressed="false">
+            <span class="event-card-title">Other</span>
+            <span>For reunions, milestones and other special occasions.</span>
+            <span><strong>Includes:</strong> Lechon and sauce, chopping and plating; extra dishes on request.</span>
+            <span><strong>Suggested for 25–30 guests:</strong> Regular lechon, serves 25–30.</span>
+            <span class="event-card-price">Package price: [₱____]</span>
+          </button>
         </div>
         <div class="form-row">
           <label>Event date <input type="date" name="date" required></label>

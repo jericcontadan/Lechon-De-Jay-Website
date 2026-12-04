@@ -192,6 +192,11 @@ legend { font-weight: 700; color: var(--brown); padding: 0 6px; }
 .order-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding: 8px; margin: 0; background: var(--white); border: 1px solid var(--photo-line); }
 .order-item > span { flex: 1; }
 .order-item .order-qty { width: 76px; flex: 0 0 76px; }
+.event-card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin: var(--s2) 0; }
+.event-card { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); width: 100%; text-align: left; font: inherit; line-height: inherit; color: var(--charcoal); background: #fff; border: 3px solid var(--brown); border-radius: var(--radius); padding: var(--s2); cursor: pointer; }
+.event-card[aria-pressed="true"] { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); }
+.event-card-title { font: 700 1.15rem "Playfair Display", Georgia, serif; color: var(--brown); }
+.event-card-price { font-weight: 700; color: var(--red); }
 @keyframes order-panel-in { from { opacity: .65; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .order-panel { animation: none; }
@@ -287,7 +292,7 @@ ol.progress li.current { background: var(--gold); border-color: var(--brown); co
 }
 @media (max-width: 640px) {
   .container { padding: var(--s2); }
-  .serve-grid, .steps, .gallery-grid, .form-row, .menu-grid, .addon-list, .check-grid, .reviews-grid, .grid-2 { grid-template-columns: 1fr; }
+  .serve-grid, .steps, .gallery-grid, .form-row, .menu-grid, .addon-list, .check-grid, .reviews-grid, .grid-2, .event-card-grid { grid-template-columns: 1fr; }
   .order-item-grid { grid-template-columns: 1fr; }
   .hero { min-height: 420px; }
   .cal-day { min-height: 56px; font-size: .7rem; }
