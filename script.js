@@ -5,7 +5,7 @@
 
 /* ===== 1. Form validation ===== */
 document.addEventListener("DOMContentLoaded", () => {
-	const validationPages = ["register", "login", "contact", "reserve", "event", "cart", "profile"];
+	const validationPages = ["register", "login", "contact", "reserve", "event", "cart", "order", "profile"];
 	const page = document.body ? document.body.dataset.page : "";
 
 	if (!validationPages.includes(page)) return;
@@ -167,6 +167,8 @@ document.addEventListener("DOMContentLoaded", () => {
 				return;
 			}
 
+			if (page === "order") return;
+
 			if (page !== "cart") {
 				form.reset();
 				controls.forEach(clearError);
@@ -246,6 +248,254 @@ document.addEventListener("DOMContentLoaded", () => {
 		: "All";
 
 	selectCategory(validCategory);
+});
+
+/* ===== 3. Order tabs and local demo orders ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	if (!document.body || document.body.dataset.page !== "order") return;
+
+	const tabs = Array.from(document.querySelectorAll("[data-order-tab]"));
+	const panels = Array.from(document.querySelectorAll(".order-panel"));
+	if (tabs.length === 0 || panels.length === 0) return;
+
+	const ordersKey = "lechonDeJayOrders";
+	const money = (amount) => `₱${Number(amount).toLocaleString("en-PH")}`;
+	const orderForm = document.querySelector('[data-order-type="order"]');
+	const totalOutput = document.getElementById("order-total");
+
+	function switchTab(tabName, updateUrl = true) {
+		const selectedTab = tabs.find((tab) => tab.dataset.orderTab === tabName) || tabs[0];
+		tabs.forEach((tab) => {
+			const selected = tab === selectedTab;
+			tab.setAttribute("aria-selected", String(selected));
+			tab.tabIndex = selected ? 0 : -1;
+		});
+		panels.forEach((panel) => {
+			panel.hidden = panel.id !== selectedTab.getAttribute("aria-controls");
+		});
+
+		if (updateUrl) {
+			const url = new URL(window.location.href);
+			url.searchParams.set("tab", selectedTab.dataset.orderTab || "order");
+			window.history.replaceState({}, "", url);
+		}
+	}
+
+	tabs.forEach((tab, index) => {
+		tab.addEventListener("click", () => switchTab(tab.dataset.orderTab || "order"));
+		tab.addEventListener("keydown", (event) => {
+			let nextIndex = index;
+			if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+			else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+			else if (event.key === "Home") nextIndex = 0;
+			else if (event.key === "End") nextIndex = tabs.length - 1;
+			else return;
+			event.preventDefault();
+			tabs[nextIndex].focus();
+			switchTab(tabs[nextIndex].dataset.orderTab || "order");
+		});
+	});
+
+	const requestedTab = new URLSearchParams(window.location.search).get("tab");
+	switchTab(["order", "reserve", "event"].includes(requestedTab) ? requestedTab : "order", false);
+
+	if (orderForm && totalOutput) {
+		const itemError = document.getElementById("item-error");
+		const selectedItems = () => Array.from(orderForm.querySelectorAll('input[name="items"]:checked'));
+		function updateTotal() {
+			const total = selectedItems().reduce((sum, checkbox) => {
+				const quantity = Number(checkbox.closest(".order-item")?.querySelector(".order-qty")?.value) || 0;
+				return sum + (Number(checkbox.dataset.price) || 0) * quantity;
+			}, 0);
+			totalOutput.textContent = money(total);
+		}
+
+		orderForm.addEventListener("change", (event) => {
+			if (event.target.matches('input[name="items"], .order-qty')) {
+				if (itemError) itemError.textContent = "";
+				updateTotal();
+			}
+		});
+		orderForm.addEventListener("input", (event) => {
+			if (event.target.matches(".order-qty")) updateTotal();
+		});
+
+		const requestedItem = new URLSearchParams(window.location.search).get("item");
+		if (requestedItem) {
+			const matchingItem = Array.from(orderForm.querySelectorAll('input[name="items"]'))
+				.find((checkbox) => checkbox.value.toLowerCase() === requestedItem.toLowerCase());
+			if (matchingItem) {
+				matchingItem.checked = true;
+			}
+		}
+		updateTotal();
+	}
+
+	function readOrders() {
+		const stored = localStorage.getItem(ordersKey);
+		if (!stored) return [];
+		const orders = JSON.parse(stored);
+		if (!Array.isArray(orders)) throw new Error("Saved order data is not a list.");
+		return orders;
+	}
+
+	function getFormItems(form, type) {
+		if (type === "order") {
+			return Array.from(form.querySelectorAll('input[name="items"]:checked')).map((checkbox) => ({
+				name: checkbox.value,
+				price: Number(checkbox.dataset.price),
+				quantity: Number(checkbox.closest(".order-item")?.querySelector(".order-qty")?.value) || 1
+			}));
+		}
+
+		const sizeSelect = form.elements.namedItem("size");
+		const sizeOption = sizeSelect && sizeSelect.selectedOptions[0];
+		const items = [];
+		if (sizeOption && sizeOption.value) {
+			items.push({
+				name: type === "reservation" ? `Whole Lechon: ${sizeOption.value}` : `Lechon: ${sizeOption.value}`,
+				price: Number(sizeOption.dataset.price) || 0,
+				quantity: 1
+			});
+		}
+		if (type === "reservation") {
+			form.querySelectorAll('input[name="addon"]:checked').forEach((checkbox) => {
+				items.push({ name: checkbox.value, price: Number(checkbox.dataset.price) || 0, quantity: 1 });
+			});
+		}
+		if (items.length === 0) {
+			const description = type === "event"
+				? `${form.elements.namedItem("eventType").value} event request`
+				: "Whole Lechon reservation";
+			items.push({ name: description, price: 0, quantity: 1 });
+		}
+		return items;
+	}
+
+	document.querySelectorAll(".order-form").forEach((form) => {
+		form.addEventListener("submit", (event) => {
+			event.preventDefault();
+			const confirmation = form.querySelector("[data-order-confirmation]");
+			const type = form.dataset.orderType;
+			if (!confirmation || !type) return;
+
+			if (form.querySelector(".invalid")) {
+				form.querySelector(".invalid").focus();
+				return;
+			}
+
+			const items = getFormItems(form, type);
+			if (type === "order" && items.length === 0) {
+				const itemError = document.getElementById("item-error");
+				if (itemError) itemError.textContent = "Choose at least one menu item.";
+				const firstCheckbox = form.querySelector('input[name="items"]');
+				if (firstCheckbox) firstCheckbox.focus();
+				return;
+			}
+
+			try {
+				const orders = readOrders();
+				const lastNumber = orders.reduce((max, order) => {
+					const match = typeof order.id === "string" && order.id.match(/^LDJ-(\d+)$/);
+					return match ? Math.max(max, Number(match[1])) : max;
+				}, 0);
+				const id = `LDJ-${String(lastNumber + 1).padStart(4, "0")}`;
+				const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+				const order = {
+					id,
+					type,
+					items,
+					total,
+					date: form.elements.namedItem("date").value,
+					status: "Pending",
+					name: form.elements.namedItem("name").value.trim(),
+					mobile: form.elements.namedItem("mobile").value.trim(),
+					time: form.elements.namedItem("time").value,
+					payment: form.elements.namedItem("pay").value,
+					notes: form.elements.namedItem("notes").value.trim()
+				};
+				const orderTypeControl = form.elements.namedItem("orderType");
+				if (orderTypeControl) order.orderType = orderTypeControl.value;
+				const eventTypeControl = form.elements.namedItem("eventType");
+				if (eventTypeControl) {
+					order.eventType = eventTypeControl.value;
+					order.guests = Number(form.elements.namedItem("guests").value);
+					order.extra = form.elements.namedItem("extra").value.trim();
+				}
+
+				orders.push(order);
+				localStorage.setItem(ordersKey, JSON.stringify(orders));
+				confirmation.textContent = `Request saved. Your reference number is ${id}. The store will confirm availability.`;
+				form.reset();
+				if (type === "order") {
+					if (totalOutput) totalOutput.textContent = money(0);
+				}
+			} catch (error) {
+				console.error("Could not save this order request.", error);
+				confirmation.textContent = "This request could not be saved in this browser. Check that browser storage is enabled and try again.";
+			}
+		});
+	});
+});
+
+/* ===== 4. Saved order list ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	const host = document.getElementById("saved-orders");
+	if (!host) return;
+
+	function formatPesos(amount) {
+		return `₱${Number(amount).toLocaleString("en-PH")}`;
+	}
+
+	try {
+		const stored = localStorage.getItem("lechonDeJayOrders");
+		const orders = stored ? JSON.parse(stored) : [];
+		if (!Array.isArray(orders)) throw new Error("Saved order data is not a list.");
+
+		if (orders.length === 0) {
+			const empty = document.createElement("p");
+			empty.className = "empty";
+			empty.textContent = "No saved orders yet.";
+			host.append(empty);
+			return;
+		}
+
+		const wrap = document.createElement("div");
+		wrap.className = "table-wrap";
+		const table = document.createElement("table");
+		table.className = "data";
+		const thead = document.createElement("thead");
+		const header = document.createElement("tr");
+		["Order ID", "Type", "Date", "Total", "Status"].forEach((label) => {
+			const cell = document.createElement("th");
+			cell.scope = "col";
+			cell.textContent = label;
+			header.append(cell);
+		});
+		thead.append(header);
+		table.append(thead);
+
+		const tbody = document.createElement("tbody");
+		orders.slice().reverse().forEach((order) => {
+			if (!order || typeof order !== "object") return;
+			const row = document.createElement("tr");
+			[order.id, order.type, order.date, formatPesos(order.total), order.status].forEach((value) => {
+				const cell = document.createElement("td");
+				cell.textContent = String(value ?? "");
+				row.append(cell);
+			});
+			tbody.append(row);
+		});
+		table.append(tbody);
+		wrap.append(table);
+		host.append(wrap);
+	} catch (error) {
+		console.error("Could not read saved orders.", error);
+		const message = document.createElement("p");
+		message.className = "field-error";
+		message.textContent = "Saved orders could not be read from this browser.";
+		host.append(message);
+	}
 });
 
 /* ===== 3. Working cart ===== */

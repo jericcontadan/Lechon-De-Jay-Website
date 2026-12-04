@@ -186,6 +186,16 @@ legend { font-weight: 700; color: var(--brown); padding: 0 6px; }
 .toolbar { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: end; margin-bottom: var(--s2); }
 .toolbar label { margin-bottom: 0; }
 .toolbar select, .toolbar input { min-width: 170px; }
+.order-tabs { margin-top: var(--s2); }
+.order-panel { animation: order-panel-in .18s ease-out; }
+.order-item-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--s2); margin-bottom: var(--s2); }
+.order-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s1); padding: 8px; margin: 0; background: var(--white); border: 1px solid var(--photo-line); }
+.order-item > span { flex: 1; }
+.order-item .order-qty { width: 76px; flex: 0 0 76px; }
+@keyframes order-panel-in { from { opacity: .65; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .order-panel { animation: none; }
+}
 
 /* ===== 10. Tables ===== */
 .table-wrap { overflow-x: auto; background: #fff; border: 3px solid var(--brown); margin-bottom: var(--s2); }
@@ -282,6 +292,7 @@ ol.progress li.current { background: var(--gold); border-color: var(--brown); co
 @media (max-width: 640px) {
   .container { padding: var(--s2); }
   .serve-grid, .steps, .gallery-grid, .form-row, .menu-grid, .addon-list, .check-grid, .reviews-grid, .grid-2 { grid-template-columns: 1fr; }
+  .order-item-grid { grid-template-columns: 1fr; }
   .hero { min-height: 420px; }
   .cal-day { min-height: 56px; font-size: .7rem; }
 }
