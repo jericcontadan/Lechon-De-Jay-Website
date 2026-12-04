@@ -197,6 +197,10 @@ legend { font-weight: 700; color: var(--brown); padding: 0 6px; }
 .event-card[aria-pressed="true"] { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); }
 .event-card-title { font: 700 1.15rem "Playfair Display", Georgia, serif; color: var(--brown); }
 .event-card-price { font-weight: 700; color: var(--red); }
+.size-calculator { background: #fff; border: 2px solid var(--photo-line); padding: var(--s2); margin: var(--s2) 0; }
+.size-calculator h3 { margin-bottom: var(--s1); }
+.size-result { font-weight: 600; margin: var(--s1) 0; }
+.home-calculator { max-width: 640px; }
 @keyframes order-panel-in { from { opacity: .65; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .order-panel { animation: none; }

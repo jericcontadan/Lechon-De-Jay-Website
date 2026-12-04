@@ -70,6 +70,16 @@
       </div>
     </section>
 
+    <section class="size-calculator home-calculator" data-size-calculator data-size-target="home" aria-labelledby="home-calculator-title">
+      <h2 id="home-calculator-title">Find your lechon size</h2>
+      <p class="note">Enter your guest count for a size and price estimate. Your selection will be carried to the Reserve Lechon form.</p>
+      <label for="home-calculator-guests">Number of guests
+        <input id="home-calculator-guests" type="number" min="1" max="500" inputmode="numeric" data-calculator-guests>
+      </label>
+      <p class="size-result" data-size-result role="status" aria-live="polite">Enter guest count to see a size suggestion.</p>
+      <button class="btn btn-primary" type="button" data-use-size disabled>Use this size</button>
+    </section>
+
     <section aria-labelledby="order-h">
       <h2 class="section-title" id="order-h">How to order</h2>
       <ol class="steps">

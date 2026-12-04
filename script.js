@@ -3,6 +3,22 @@
 	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Saved orders · 5 Store status
 	 ===================================================================== */
 
+/* ===== Lechon size calculator data ===== */
+const LECHON_SIZE_DATA = [
+	{ name: "De Leche", serves: "15–20", maxGuests: 20, price: 11000 },
+	{ name: "Regular", serves: "25–30", maxGuests: 30, price: 12000 },
+	{ name: "Medium 1", serves: "30–35", maxGuests: 35, price: 12500 },
+	{ name: "Medium 2", serves: "35–40", maxGuests: 40, price: 13000 },
+	{ name: "Large", serves: "45–50", maxGuests: 50, price: 14000 },
+	{ name: "X-Large", serves: "55–60", maxGuests: 60, price: 15000 },
+	{ name: "XX-Large", serves: "60–65", maxGuests: 65, price: 16000 },
+	{ name: "Jumbo", serves: "65–70", maxGuests: 70, price: 17000 },
+	{ name: "Super Jumbo", serves: "75–80", maxGuests: 80, price: 18000 },
+	{ name: "Oversized", serves: "85–90", maxGuests: 90, price: 19000 },
+	{ name: "Gigantic", serves: "100–110", maxGuests: 110, price: 21000 },
+	{ name: "Titan", serves: "110–130", maxGuests: 130, price: 23000 }
+];
+
 /* ===== 1. Form validation ===== */
 document.addEventListener("DOMContentLoaded", () => {
 	const validationPages = ["register", "login", "contact", "reserve", "event", "order", "profile"];
@@ -297,6 +313,26 @@ document.addEventListener("DOMContentLoaded", () => {
 	const requestedTab = new URLSearchParams(window.location.search).get("tab");
 	switchTab(["order", "reserve", "event"].includes(requestedTab) ? requestedTab : "order", false);
 
+	const sizeSelects = Array.from(document.querySelectorAll('.order-form select[name="size"]'));
+	sizeSelects.forEach((select) => {
+		const placeholder = select.querySelector('option[value=""]');
+		if (!placeholder) return;
+		select.replaceChildren(placeholder);
+		LECHON_SIZE_DATA.forEach((size) => {
+			const option = document.createElement("option");
+			option.value = size.name;
+			option.dataset.price = String(size.price);
+			option.textContent = `${size.name} — ${money(size.price)} (serves ${size.serves})`;
+			select.append(option);
+		});
+	});
+
+	const requestedSize = new URLSearchParams(window.location.search).get("size");
+	const reservationSizeSelect = document.querySelector('[data-order-type="reservation"] select[name="size"]');
+	if (requestedSize && reservationSizeSelect && LECHON_SIZE_DATA.some((size) => size.name === requestedSize)) {
+		reservationSizeSelect.value = requestedSize;
+	}
+
 	/* Event type selection */
 	const eventForm = document.querySelector('[data-order-type="event"]');
 	const eventTypeSelect = eventForm?.querySelector('select[name="eventType"]');
@@ -455,6 +491,70 @@ document.addEventListener("DOMContentLoaded", () => {
 				confirmation.textContent = "This request could not be saved in this browser. Check that browser storage is enabled and try again.";
 			}
 		});
+	});
+});
+
+/* ===== Lechon size calculators ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	const calculators = Array.from(document.querySelectorAll("[data-size-calculator]"));
+	if (calculators.length === 0) return;
+
+	const money = (amount) => `₱${Number(amount).toLocaleString("en-PH")}`;
+	calculators.forEach((calculator) => {
+		const form = calculator.closest("form");
+		const guestsInput = calculator.querySelector("[data-calculator-guests]")
+			|| form?.querySelector("[data-calculator-guests]");
+		const result = calculator.querySelector("[data-size-result]");
+		const useSizeButton = calculator.querySelector("[data-use-size]");
+		if (!guestsInput || !result || !useSizeButton) return;
+
+		let recommendedSize = null;
+		function updateRecommendation() {
+			if (!guestsInput.value) {
+				recommendedSize = null;
+				result.textContent = "Enter guest count to see a size suggestion.";
+				useSizeButton.disabled = true;
+				return;
+			}
+
+			const guestCount = Number(guestsInput.value);
+			const minGuests = Number(guestsInput.min) || 1;
+			const maxGuests = Number(guestsInput.max) || 500;
+			if (!Number.isInteger(guestCount) || guestCount < minGuests || guestCount > maxGuests) {
+				recommendedSize = null;
+				result.textContent = `Enter a whole number from ${minGuests} to ${maxGuests}.`;
+				useSizeButton.disabled = true;
+				return;
+			}
+
+			recommendedSize = LECHON_SIZE_DATA.find((size) => guestCount <= size.maxGuests)
+				|| LECHON_SIZE_DATA[LECHON_SIZE_DATA.length - 1];
+			const extraLechonNote = guestCount > recommendedSize.maxGuests
+				? " For more than 130 guests, contact us about additional lechon."
+				: "";
+			result.textContent = `Recommended: ${recommendedSize.name}. Serves ${recommendedSize.serves} guests. Estimated price: ${money(recommendedSize.price)} per lechon.${extraLechonNote}`;
+			useSizeButton.disabled = false;
+		}
+
+		guestsInput.addEventListener("input", updateRecommendation);
+		guestsInput.addEventListener("change", updateRecommendation);
+		useSizeButton.addEventListener("click", () => {
+			if (!recommendedSize) return;
+
+			if (calculator.dataset.sizeTarget === "home") {
+				const destination = new URL("order.html", window.location.href);
+				destination.searchParams.set("tab", "reserve");
+				destination.searchParams.set("size", recommendedSize.name);
+				window.location.href = destination.toString();
+				return;
+			}
+
+			const sizeSelect = form?.querySelector('select[name="size"]');
+			if (!sizeSelect) return;
+			sizeSelect.value = recommendedSize.name;
+			sizeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		updateRecommendation();
 	});
 });
 

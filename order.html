@@ -75,8 +75,16 @@
       <form class="form-box order-form" data-order-type="reservation" action="#" method="post">
         <h2>Reserve a Whole Lechon</h2>
         <p class="note">Reservations require at least two days' notice. Availability is confirmed by the store.</p>
+        <div class="size-calculator" data-size-calculator data-size-target="reservation">
+          <h3>Lechon size calculator</h3>
+          <label for="reserve-calculator-guests">Number of guests
+            <input id="reserve-calculator-guests" type="number" min="1" max="500" inputmode="numeric" data-calculator-guests>
+          </label>
+          <p class="size-result" data-size-result role="status" aria-live="polite">Enter guest count to see a size suggestion.</p>
+          <button class="btn btn-primary" type="button" data-use-size disabled>Use this size</button>
+        </div>
         <label>Lechon size <select name="size" required>
-          <option value="">Choose a size</option><option value="De Leche" data-price="11000">De Leche — ₱11,000</option><option value="Regular" data-price="12000">Regular — ₱12,000</option><option value="Medium 1" data-price="12500">Medium 1 — ₱12,500</option><option value="Medium 2" data-price="13000">Medium 2 — ₱13,000</option><option value="Large" data-price="14000">Large — ₱14,000</option><option value="X-Large" data-price="15000">X-Large — ₱15,000</option><option value="XX-Large" data-price="16000">XX-Large — ₱16,000</option><option value="Jumbo" data-price="17000">Jumbo — ₱17,000</option><option value="Super Jumbo" data-price="18000">Super Jumbo — ₱18,000</option><option value="Oversized" data-price="19000">Oversized — ₱19,000</option><option value="Gigantic" data-price="21000">Gigantic — ₱21,000</option><option value="Titan" data-price="23000">Titan — ₱23,000</option>
+          <option value="">Choose a size</option>
         </select></label>
         <div class="form-row">
           <label>Pickup date <input type="date" name="date" required></label>
@@ -103,7 +111,7 @@
         <p class="note">Tell us about your celebration. Staff will confirm availability.</p>
         <div class="form-row">
           <label>Event type <select name="eventType" required><option value="">Choose one</option><option>Birthday</option><option>Wedding</option><option>Christening</option><option>Corporate</option><option>Fiesta</option><option>Other</option></select></label>
-          <label>Number of guests <input type="number" name="guests" min="10" max="500" required></label>
+          <label>Number of guests <input type="number" name="guests" min="10" max="500" data-calculator-guests required></label>
         </div>
         <div class="event-card-grid" role="group" aria-label="Choose an event type">
           <button class="event-card" type="button" data-event-type="Birthday" aria-pressed="false">
@@ -149,11 +157,17 @@
             <span class="event-card-price">Package price: [₱____]</span>
           </button>
         </div>
+        <div class="size-calculator" data-size-calculator data-size-target="event">
+          <h3>Lechon size calculator</h3>
+          <p class="note">Uses the number of guests entered above.</p>
+          <p class="size-result" data-size-result role="status" aria-live="polite">Enter guest count to see a size suggestion.</p>
+          <button class="btn btn-primary" type="button" data-use-size disabled>Use this size</button>
+        </div>
         <div class="form-row">
           <label>Event date <input type="date" name="date" required></label>
           <label>Pickup or service time <select name="time" required><option value="">Choose a time</option><option>10:00 AM</option><option>12:00 PM</option><option>2:00 PM</option><option>4:00 PM</option><option>6:00 PM</option><option>8:00 PM</option><option>10:00 PM</option></select></label>
         </div>
-        <label>Lechon size <select name="size"><option value="">Choose a size (optional)</option><option value="De Leche" data-price="11000">De Leche — ₱11,000</option><option value="Regular" data-price="12000">Regular — ₱12,000</option><option value="Medium 1" data-price="12500">Medium 1 — ₱12,500</option><option value="Medium 2" data-price="13000">Medium 2 — ₱13,000</option><option value="Large" data-price="14000">Large — ₱14,000</option><option value="X-Large" data-price="15000">X-Large — ₱15,000</option><option value="XX-Large" data-price="16000">XX-Large — ₱16,000</option><option value="Jumbo" data-price="17000">Jumbo — ₱17,000</option><option value="Super Jumbo" data-price="18000">Super Jumbo — ₱18,000</option><option value="Oversized" data-price="19000">Oversized — ₱19,000</option><option value="Gigantic" data-price="21000">Gigantic — ₱21,000</option><option value="Titan" data-price="23000">Titan — ₱23,000</option></select></label>
+        <label>Lechon size <select name="size"><option value="">Choose a size (optional)</option></select></label>
         <label>Extra dishes you want (optional) <textarea name="extra" rows="2" maxlength="300"></textarea></label>
         <label>Notes (optional) <textarea name="notes" rows="2" maxlength="300"></textarea></label>
         <label>Your name <input type="text" name="name" autocomplete="name" required></label>
