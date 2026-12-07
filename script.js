@@ -185,6 +185,40 @@ function isPastTimeSlot(dateString, timeLabel, now = new Date()) {
 	return minutes !== null && minutes <= manilaMinutesNow(now);
 }
 
+// "2026-12-08" → "Tue, Dec 8, 2026" (Manila time).
+function formatDisplayDate(dateString) {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateString))) return String(dateString || "");
+	return new Intl.DateTimeFormat("en-PH", {
+		timeZone: MANILA_TIME_ZONE,
+		weekday: "short",
+		month: "short",
+		day: "numeric",
+		year: "numeric"
+	}).format(new Date(`${dateString}T12:00:00+08:00`));
+}
+
+// Minutes since midnight → "2:20 PM".
+function minutesToTimeLabel(totalMinutes) {
+	const hour24 = Math.floor(totalMinutes / 60) % 24;
+	const minute = totalMinutes % 60;
+	return `${hour24 % 12 || 12}:${String(minute).padStart(2, "0")} ${hour24 < 12 ? "AM" : "PM"}`;
+}
+
+/* ===== Estimated ready time (receipt and order tracker) ===== */
+const MEAL_READY_MINUTES = 20;
+
+// Meals: about 20 minutes after the chosen time slot opens. Lechon and events: on the chosen date.
+function estimateReadyTime(order) {
+	if (!order || !order.date) return "";
+	const date = formatDisplayDate(order.date);
+	if (order.type === "order") {
+		const minutes = timeSlotToMinutes(order.time);
+		return minutes === null ? `On ${date}` : `About ${minutesToTimeLabel(minutes + MEAL_READY_MINUTES)} on ${date}`;
+	}
+	const timeNote = order.time ? `, for your ${order.time} ${order.type === "event" ? "service time" : "pickup"}` : "";
+	return `On ${date}${timeNote}`;
+}
+
 // Earliest date a form accepts: reservations need notice, other forms allow today.
 function earliestDateForForm(form) {
 	const today = manilaDateString();
@@ -776,6 +810,155 @@ document.addEventListener("DOMContentLoaded", () => {
 		updateReservationTotal();
 	}
 
+	/* Receipt after a successful submit ("Print / Save as PDF" prints only this card) */
+	const receiptTitles = { order: "Order receipt", reservation: "Reservation receipt", event: "Event booking receipt" };
+	let receiptReturnFocus = null;
+
+	function createElement(tagName, className, text) {
+		const element = document.createElement(tagName);
+		if (className) element.className = className;
+		if (text !== undefined) element.textContent = text;
+		return element;
+	}
+
+	function closeReceipt() {
+		const overlay = document.getElementById("receipt-overlay");
+		if (!overlay) return;
+		overlay.remove();
+		document.body.classList.remove("receipt-open");
+		if (receiptReturnFocus && document.contains(receiptReturnFocus)) receiptReturnFocus.focus();
+		receiptReturnFocus = null;
+	}
+
+	function receiptOrderType(order) {
+		if (order.type === "order") return order.orderType ? `Meal order · ${order.orderType}` : "Meal order";
+		if (order.type === "reservation") return "Whole lechon reservation";
+		const guests = Number(order.guests) > 0 ? `, ${order.guests} guests` : "";
+		return `${order.eventType || "Event"} event${guests}`;
+	}
+
+	function showReceipt(order, returnFocusTo) {
+		closeReceipt();
+		receiptReturnFocus = returnFocusTo || null;
+		const isEvent = order.type === "event";
+
+		const overlay = createElement("div", "modal-overlay receipt-overlay");
+		overlay.id = "receipt-overlay";
+		const dialog = createElement("div", "modal receipt");
+		dialog.setAttribute("role", "dialog");
+		dialog.setAttribute("aria-modal", "true");
+		dialog.setAttribute("aria-labelledby", "receipt-title");
+		dialog.tabIndex = -1;
+
+		// Store header
+		const brand = createElement("div", "receipt-brand");
+		const logo = createElement("img", "receipt-logo");
+		logo.src = "assets/logo.jpg";
+		logo.alt = "";
+		const brandText = createElement("div");
+		brandText.append(
+			createElement("p", "receipt-store", "Lechon De Jay"),
+			createElement("p", "receipt-address", "Casimiro Westville, Ligas 2, Bacoor City, Cavite · Open daily 10 AM–10 PM")
+		);
+		brand.append(logo, brandText);
+
+		const title = createElement("h2", "receipt-title", receiptTitles[order.type] || "Receipt");
+		title.id = "receipt-title";
+		const reference = createElement("p", "receipt-ref", "Reference number ");
+		reference.append(createElement("strong", "", order.id));
+
+		// Order details
+		const details = createElement("dl", "receipt-details");
+		[
+			["Name", order.name],
+			["Type", receiptOrderType(order)],
+			[isEvent ? "Event date and time" : "Pickup date and time", `${formatDisplayDate(order.date)} · ${order.time}`],
+			["Estimated ready time", estimateReadyTime(order)],
+			["Payment", order.payment],
+			["Status", `${order.status} (the store will confirm your request)`]
+		].forEach(([label, value]) => {
+			if (!value) return;
+			details.append(createElement("dt", "", label), createElement("dd", "", String(value)));
+		});
+
+		// Items and total
+		const table = createElement("table", "receipt-items");
+		const caption = createElement("caption", "sr-only", "Items in this request");
+		const head = createElement("thead");
+		const headRow = createElement("tr");
+		["Item", "Qty", "Amount"].forEach((label) => {
+			const cell = createElement("th", "", label);
+			cell.scope = "col";
+			headRow.append(cell);
+		});
+		head.append(headRow);
+		const body = createElement("tbody");
+		order.items.forEach((item) => {
+			const row = createElement("tr");
+			const lineTotal = item.price * item.quantity;
+			row.append(
+				createElement("td", "", item.name),
+				createElement("td", "", String(item.quantity)),
+				createElement("td", "", isEvent && lineTotal === 0 ? "To be confirmed" : money(lineTotal))
+			);
+			body.append(row);
+		});
+		const foot = createElement("tfoot");
+		const totalRow = createElement("tr");
+		const totalLabel = createElement("th", "", "Total");
+		totalLabel.scope = "row";
+		totalLabel.colSpan = 2;
+		totalRow.append(totalLabel, createElement("td", "", isEvent && order.total === 0 ? "To be confirmed" : money(order.total)));
+		foot.append(totalRow);
+		table.append(caption, head, body, foot);
+
+		const note = createElement("p", "receipt-note", "Show this reference number at the store. Demo only: this is not an official receipt and no payment was processed.");
+
+		// Actions (hidden when printing)
+		const actions = createElement("div", "modal-actions no-print");
+		const printButton = createElement("button", "btn btn-primary", "Print / Save as PDF");
+		printButton.type = "button";
+		printButton.addEventListener("click", () => window.print());
+		const trackLink = createElement("a", "btn btn-outline", "Track this order");
+		trackLink.href = `orders.html?ref=${encodeURIComponent(order.id)}`;
+		const closeButton = createElement("button", "btn btn-outline", "Close");
+		closeButton.type = "button";
+		closeButton.addEventListener("click", closeReceipt);
+		actions.append(printButton, trackLink, closeButton);
+
+		dialog.append(brand, title, reference, details, table, note, actions);
+		overlay.append(dialog);
+
+		// Esc closes; Tab stays inside the dialog; clicking the dark backdrop closes.
+		overlay.addEventListener("keydown", (event) => {
+			if (event.key === "Escape") {
+				event.preventDefault();
+				event.stopPropagation();
+				closeReceipt();
+				return;
+			}
+			if (event.key !== "Tab") return;
+			const focusable = Array.from(dialog.querySelectorAll("a[href], button:not([disabled])"));
+			if (focusable.length === 0) return;
+			const first = focusable[0];
+			const last = focusable[focusable.length - 1];
+			if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+				event.preventDefault();
+				last.focus();
+			} else if (!event.shiftKey && document.activeElement === last) {
+				event.preventDefault();
+				first.focus();
+			}
+		});
+		overlay.addEventListener("click", (event) => {
+			if (event.target === overlay) closeReceipt();
+		});
+
+		document.body.append(overlay);
+		document.body.classList.add("receipt-open");
+		dialog.focus();
+	}
+
 	document.querySelectorAll(".order-form").forEach((form) => {
 		form.addEventListener("submit", (event) => {
 			event.preventDefault();
@@ -813,6 +996,7 @@ document.addEventListener("DOMContentLoaded", () => {
 				return;
 			}
 
+			let savedOrder = null;
 			try {
 				const orders = readSavedOrders();
 				const lastNumber = orders.reduce((max, order) => {
@@ -846,6 +1030,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 				orders.push(order);
 				writeSavedOrders(orders);
+				savedOrder = order;
 				showOrderConfirmation(confirmation, `Request saved. Your reference number is ${id}. The store will confirm availability.`);
 				form.reset();
 				if (type === "order") {
@@ -858,6 +1043,9 @@ document.addEventListener("DOMContentLoaded", () => {
 				console.error("Could not save this order request.", error);
 				showOrderConfirmation(confirmation, "This request could not be saved in this browser. Check that browser storage is enabled and try again.");
 			}
+
+			// The receipt is shown only after the order was saved; Close returns focus to the submit button.
+			if (savedOrder) showReceipt(savedOrder, form.querySelector('button[type="submit"]'));
 		});
 	});
 
@@ -1010,6 +1198,7 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (!order || typeof order !== "object") return;
 			const card = document.createElement("article");
 			card.className = "record-card";
+			if (order.id) card.dataset.orderId = String(order.id);
 
 			const header = document.createElement("div");
 			header.className = "record-head";
@@ -1057,6 +1246,15 @@ document.addEventListener("DOMContentLoaded", () => {
 			total.textContent = `Total: ${formatPesos(order.total)}`;
 			card.append(total);
 
+			// Estimated ready time for requests that are still open.
+			const readyTime = ["Pending", "Confirmed", "Ready"].includes(status) ? estimateReadyTime(order) : "";
+			if (readyTime) {
+				const ready = document.createElement("p");
+				ready.className = "record-meta";
+				ready.textContent = `Estimated ready: ${readyTime}`;
+				card.append(ready);
+			}
+
 			if (status === "Cancelled") {
 				const cancelled = document.createElement("p");
 				cancelled.className = "record-meta";
@@ -1094,9 +1292,98 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 			host.append(card);
 		});
+		applyHighlight(false);
+	}
+
+	/* Track by reference number */
+	const trackForm = document.getElementById("track-order-form");
+	const trackInput = document.getElementById("track-ref");
+	const trackStatus = document.getElementById("track-status");
+	const reducedMotion = window.matchMedia
+		? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		: false;
+	let highlightedId = null;
+
+	// "ldj-1", "1" or "0001" all become "LDJ-0001"; other references (e.g. demo ones) are only uppercased.
+	function normalizeReference(value) {
+		const cleaned = String(value).trim().toUpperCase().replace(/\s+/g, "");
+		const numberOnly = cleaned.match(/^(?:LDJ-?)?(\d{1,4})$/);
+		return numberOnly ? `LDJ-${numberOnly[1].padStart(4, "0")}` : cleaned;
+	}
+
+	// Marks the tracked order's card; optionally scrolls to it and moves focus there.
+	function applyHighlight(scrollToCard, focusCard = false) {
+		let highlightedCard = null;
+		host.querySelectorAll(".record-card").forEach((card) => {
+			const match = highlightedId !== null && card.dataset.orderId === highlightedId;
+			card.classList.toggle("is-highlighted", match);
+			if (match) highlightedCard = card;
+		});
+		if (!highlightedCard || !scrollToCard) return;
+		highlightedCard.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "center" });
+		if (focusCard) {
+			highlightedCard.tabIndex = -1;
+			highlightedCard.focus({ preventScroll: true });
+		}
+	}
+
+	function setTrackStatus(message, isError) {
+		if (!trackStatus) return;
+		trackStatus.textContent = message;
+		trackStatus.classList.toggle("is-error", isError);
+		if (trackInput) {
+			if (isError) trackInput.setAttribute("aria-invalid", "true");
+			else trackInput.removeAttribute("aria-invalid");
+			trackInput.classList.toggle("invalid", isError);
+		}
+	}
+
+	function trackOrder(rawValue, focusCard) {
+		if (!String(rawValue).trim()) {
+			highlightedId = null;
+			applyHighlight(false);
+			setTrackStatus("Enter a reference number, like LDJ-0001.", true);
+			return;
+		}
+		const reference = normalizeReference(rawValue);
+		let orders;
+		try {
+			orders = readSavedOrders();
+		} catch (error) {
+			console.error("Could not read saved orders.", error);
+			setTrackStatus("Saved orders could not be read from this browser.", true);
+			return;
+		}
+		const order = orders.find((savedOrder) => savedOrder && String(savedOrder.id || "").toUpperCase() === reference);
+		if (!order) {
+			highlightedId = null;
+			applyHighlight(false);
+			setTrackStatus(`No order found with reference ${reference}. Check the number and try again. Orders are only saved in the browser where they were placed.`, true);
+			return;
+		}
+		highlightedId = String(order.id);
+		const status = typeof order.status === "string" && order.status ? order.status : "Pending";
+		const ready = ["Pending", "Confirmed", "Ready"].includes(status) ? ` Estimated ready: ${estimateReadyTime(order)}.` : "";
+		setTrackStatus(`Found ${order.id}. Status: ${status}.${ready} It is highlighted below.`, false);
+		applyHighlight(true, focusCard);
+	}
+
+	if (trackForm && trackInput) {
+		trackForm.addEventListener("submit", (event) => {
+			event.preventDefault();
+			trackOrder(trackInput.value, true);
+		});
 	}
 
 	renderSavedOrders();
+
+	// orders.html?ref=LDJ-0001 (linked from the receipt) tracks that order straight away.
+	const requestedReference = new URLSearchParams(window.location.search).get("ref");
+	if (requestedReference && trackInput) {
+		trackInput.value = requestedReference;
+		trackOrder(requestedReference, false);
+	}
+
 	window.addEventListener("storage", (event) => {
 		if (event.key === ORDERS_STORAGE_KEY) renderSavedOrders();
 	});
