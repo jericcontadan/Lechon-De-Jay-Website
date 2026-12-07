@@ -41,7 +41,7 @@ const MENU_PRICE_MAX = 100000;
 
 // Regular menu items with their default prices. Whole lechon sizes come from LECHON_SIZE_DATA.
 const MENU_ITEMS = [
-	{ name: "₱99 Budget Meal", category: "Meals", price: 99 },
+	{ name: "Budget Meal", category: "Meals", price: 99 },
 	{ name: "Lechon Paksiw", category: "Meals", price: 149 },
 	{ name: "Lechon Meal with Unli Rice", category: "Meals", price: 129 },
 	{ name: "Crew Meal: Rice + Lechon", category: "Meals", price: 150 },
@@ -1364,7 +1364,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	function createDemoOrders() {
 		const menuItems = [
-			{ name: "₱99 Budget Meal", price: 99 },
+			{ name: "Budget Meal", price: 99 },
 			{ name: "Lechon Paksiw", price: 149 },
 			{ name: "Lechon Meal with Unli Rice", price: 129 },
 			{ name: "Curly Fries Platter", price: 249 },
