@@ -2,7 +2,7 @@
    Lechon De Jay | style.css
    Sections: 1 Variables · 2 Base · 3 Header · 4 Buttons · 5 Photos
              6 Home · 7 Pages · 8 Menu · 9 Forms · 10 Tables · 11 Orders
-             12 Admin · 13 Modal and toast · 14 Footer · 15 Responsive · 16 Motion
+             12 Admin · 13 Modal and toast · 14 Footer · 15 Responsive · 16 Motion · 17 Ask Jay chat
    ===================================================================== */
 
 /* ===== 1. Variables (colors and spacing from the proposal) ===== */
@@ -341,7 +341,7 @@ table.data.menu-editor td { vertical-align: middle; }
 
 /* ===== Print: only the receipt ===== */
 @media print {
-  .site-header, .site-footer, main, #toastHost, .no-print, .skip-link { display: none !important; }
+  .site-header, .site-footer, main, #toastHost, .no-print, .skip-link, .chat-widget { display: none !important; }
   .modal-overlay { position: static; background: none; padding: 0; display: block; }
   .modal { border: 0; max-width: none; padding: 0; }
 }
@@ -383,4 +383,54 @@ main.container > section + section { margin-top: var(--s4); }
   .gallery-grid figure:hover, .gallery-grid figure:hover .photo img, .btn:active, button:active {
     transform: none !important;
   }
+}
+
+/* ===== 17. Ask Jay chat (floating button and panel, built by script.js section 10) ===== */
+body.has-chat .site-footer { padding-bottom: 96px; } /* keeps footer links clear of the floating button */
+.chat-launcher {
+  position: fixed; right: var(--s2); bottom: var(--s2); z-index: 150;
+  display: inline-flex; align-items: center; gap: var(--s1); min-height: 56px; padding: 4px 18px 4px 4px;
+  background: var(--brown); color: var(--gold); border: 3px solid var(--gold); border-radius: 999px;
+  font: 700 1rem "Open Sans", sans-serif; cursor: pointer; box-shadow: 0 6px 18px rgba(43, 31, 20, .35);
+  transition: transform .15s ease, box-shadow .2s ease;
+}
+.chat-launcher:hover { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(43, 31, 20, .4); }
+.chat-launcher-img { width: 48px; height: 48px; object-fit: contain; } /* round mascot badge, shown whole */
+.chat-panel {
+  position: fixed; right: var(--s2); bottom: 88px; z-index: 150;
+  display: flex; flex-direction: column; width: min(370px, calc(100vw - 32px)); max-height: min(560px, calc(100vh - 120px));
+  overflow: hidden; background: var(--white); border: 3px solid var(--brown); border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(43, 31, 20, .3); animation: chat-panel-in .2s ease-out;
+}
+.chat-header { flex: 0 0 auto; display: flex; align-items: center; gap: var(--s1); padding: 10px 12px; background: var(--brown); color: var(--white); }
+.chat-avatar { width: 44px; height: 44px; object-fit: contain; flex: 0 0 auto; }
+.chat-heading { flex: 1; min-width: 0; }
+.chat-title { margin: 0; color: var(--gold); font-size: 1.15rem; }
+.chat-subtitle { font-size: .8rem; }
+.chat-close { width: 40px; height: 40px; flex: 0 0 auto; border: 0; border-radius: var(--radius); background: transparent; color: var(--white); font: 700 1.6rem/1 "Open Sans", sans-serif; cursor: pointer; }
+.chat-close:hover { background: #5a3a2c; }
+.chat-log { flex: 1; min-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s1); padding: 12px; }
+.chat-msg { max-width: 88%; padding: 8px 12px; border-radius: 12px; font-size: .92rem; line-height: 1.4; overflow-wrap: anywhere; }
+.chat-msg p + p, .chat-msg p + ul, .chat-msg ul + p { margin-top: 6px; }
+.chat-msg ul { padding-left: 18px; }
+.chat-msg-bot { align-self: flex-start; background: #fff; border: 2px solid var(--photo); color: var(--charcoal); border-bottom-left-radius: 4px; }
+.chat-msg-bot a { font-weight: 600; }
+.chat-msg-user { align-self: flex-end; background: var(--red); color: #fff; border-bottom-right-radius: 4px; }
+.chat-chips { flex: 0 0 auto; display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; border-top: 1px solid var(--photo); }
+.chat-chip {
+  flex: 0 0 auto; min-height: 36px; padding: 4px 12px; border: 2px solid var(--red); border-radius: 999px;
+  background: #fff; color: var(--red); font: 600 .85rem "Open Sans", sans-serif; white-space: nowrap; cursor: pointer;
+}
+.chat-chip:hover { background: var(--red); color: #fff; }
+.chat-form { flex: 0 0 auto; display: flex; gap: var(--s1); padding: 8px 12px 12px; }
+.chat-form .chat-input { flex: 1; min-width: 0; margin: 0; }
+.chat-form .btn { flex: 0 0 auto; }
+@keyframes chat-panel-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 640px) {
+  .chat-launcher { right: 12px; bottom: 12px; }
+  .chat-panel { right: 8px; left: 8px; bottom: 80px; width: auto; max-height: calc(100vh - 100px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel { animation: none; }
+  .chat-launcher:hover { transform: none; }
 }

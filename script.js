@@ -1,7 +1,7 @@
 /* =====================================================================
 	 Lechon De Jay | script.js
 	 Shared: size data · saved orders storage · menu settings (prices, sold out) · Manila date/time helpers
-	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard (+ menu availability) · 7 Store status · 8 Shared scroll and header effects · 9 Menu page availability
+	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard (+ menu availability) · 7 Store status · 8 Shared scroll and header effects · 9 Menu page availability · 10 Ask Jay chat
 	 ===================================================================== */
 
 /* ===== Lechon size calculator data ===== */
@@ -103,6 +103,17 @@ function getLechonSizes(settings = readMenuSettings()) {
 
 function getMenuItems(settings = readMenuSettings()) {
 	return MENU_ITEMS.map((item) => applyMenuSetting(item, "item", settings));
+}
+
+// Suggests the smallest available lechon for a guest count (used by the calculators and Ask Jay).
+// Returns null when every size is sold out.
+function recommendLechonSize(guestCount, sizes = getLechonSizes()) {
+	const availableSizes = sizes.filter((size) => !size.soldOut);
+	if (availableSizes.length === 0) return null;
+	const idealSize = sizes.find((size) => guestCount <= size.maxGuests) || sizes[sizes.length - 1];
+	const size = availableSizes.find((availableSize) => guestCount <= availableSize.maxGuests)
+		|| availableSizes[availableSizes.length - 1];
+	return { size, idealSize, tooManyGuests: guestCount > size.maxGuests };
 }
 
 function formatMoney(amount) {
@@ -897,22 +908,20 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 
 			// Current admin prices; sold-out sizes are skipped.
-			const sizes = getLechonSizes();
-			const availableSizes = sizes.filter((size) => !size.soldOut);
-			if (availableSizes.length === 0) {
+			const recommendation = recommendLechonSize(guestCount);
+			if (!recommendation) {
 				recommendedSize = null;
 				result.textContent = "All lechon sizes are sold out right now. Please contact the store.";
 				useSizeButton.disabled = true;
 				return;
 			}
 
-			const idealSize = sizes.find((size) => guestCount <= size.maxGuests) || sizes[sizes.length - 1];
-			recommendedSize = availableSizes.find((size) => guestCount <= size.maxGuests)
-				|| availableSizes[availableSizes.length - 1];
+			const { idealSize, tooManyGuests } = recommendation;
+			recommendedSize = recommendation.size;
 			const soldOutNote = idealSize.soldOut
-				? ` (${idealSize.name} is sold out, so this is the ${recommendedSize.maxGuests >= guestCount ? "next" : "largest"} available size.)`
+				? ` (${idealSize.name} is sold out, so this is the ${tooManyGuests ? "largest" : "next"} available size.)`
 				: "";
-			const extraLechonNote = guestCount > recommendedSize.maxGuests
+			const extraLechonNote = tooManyGuests
 				? ` For more than ${recommendedSize.maxGuests} guests, contact us about additional lechon.`
 				: "";
 			result.textContent = `Recommended: ${recommendedSize.name}. Serves ${recommendedSize.serves} guests. Estimated price: ${money(recommendedSize.price)} per lechon.${soldOutNote}${extraLechonNote}`;
@@ -1758,5 +1767,410 @@ document.addEventListener("DOMContentLoaded", () => {
 	applyMenuToMenuPage();
 	window.addEventListener("storage", (event) => {
 		if (event.key === MENU_STORAGE_KEY || event.key === null) applyMenuToMenuPage();
+	});
+});
+
+/* ===== 10. "Ask Jay" chat assistant (rule-based keyword answers, every page) ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	if (!document.body || document.getElementById("ask-jay")) return;
+
+	// Button and avatar image: the Lechon De Jay mascot.
+	const askJayIcon = "assets/mascot.png";
+	const mapUrl = "https://www.google.com/maps?q=14.4427700,120.9677097";
+	const facebookUrl = "https://www.facebook.com/share/1K9S4BzeRE/?mibextid=wwXIfr";
+	const reducedMotion = window.matchMedia
+		? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+		: false;
+	const quickReplies = [
+		"Are you open now?",
+		"Where are you located?",
+		"How can I pay?",
+		"Do you deliver?",
+		"Menu prices",
+		"Lechon for 40 guests",
+		"How do I order?",
+		"Contact us"
+	];
+
+	/* Building the widget */
+	function createElement(tagName, className, text) {
+		const element = document.createElement(tagName);
+		if (className) element.className = className;
+		if (text) element.textContent = text;
+		return element;
+	}
+
+	const widget = createElement("div", "chat-widget");
+	widget.id = "ask-jay";
+
+	const panel = createElement("section", "chat-panel");
+	panel.id = "ask-jay-panel";
+	panel.setAttribute("role", "dialog");
+	panel.setAttribute("aria-labelledby", "ask-jay-title");
+	panel.hidden = true;
+
+	const header = createElement("div", "chat-header");
+	const avatar = createElement("img", "chat-avatar");
+	avatar.src = askJayIcon;
+	avatar.alt = "";
+	const headingGroup = createElement("div", "chat-heading");
+	const title = createElement("h2", "chat-title", "Ask Jay");
+	title.id = "ask-jay-title";
+	headingGroup.append(title, createElement("p", "chat-subtitle", "Quick answers about Lechon De Jay"));
+	const closeButton = createElement("button", "chat-close", "×");
+	closeButton.type = "button";
+	closeButton.setAttribute("aria-label", "Close chat");
+	header.append(avatar, headingGroup, closeButton);
+
+	// The log can be scrolled with the keyboard; new replies are announced by the live region below.
+	const log = createElement("div", "chat-log");
+	log.setAttribute("role", "region");
+	log.setAttribute("aria-label", "Chat messages");
+	log.tabIndex = 0;
+	const announcer = createElement("p", "sr-only");
+	announcer.setAttribute("aria-live", "polite");
+	announcer.setAttribute("aria-atomic", "true");
+
+	const chips = createElement("div", "chat-chips");
+	chips.setAttribute("role", "group");
+	chips.setAttribute("aria-label", "Suggested questions");
+	quickReplies.forEach((question) => {
+		const chip = createElement("button", "chat-chip", question);
+		chip.type = "button";
+		chips.append(chip);
+	});
+
+	const form = createElement("form", "chat-form");
+	const inputLabel = createElement("label", "sr-only", "Type your question");
+	inputLabel.htmlFor = "ask-jay-input";
+	const input = createElement("input", "chat-input");
+	input.id = "ask-jay-input";
+	input.type = "text";
+	input.autocomplete = "off";
+	input.maxLength = 200;
+	input.placeholder = "Ask about hours, prices, sizes…";
+	const sendButton = createElement("button", "btn btn-primary btn-sm", "Send");
+	sendButton.type = "submit";
+	form.append(inputLabel, input, sendButton);
+
+	panel.append(header, log, announcer, chips, form);
+
+	const launcher = createElement("button", "chat-launcher");
+	launcher.type = "button";
+	launcher.setAttribute("aria-expanded", "false");
+	launcher.setAttribute("aria-controls", panel.id);
+	const launcherImage = createElement("img", "chat-launcher-img");
+	launcherImage.src = askJayIcon;
+	launcherImage.alt = "";
+	launcher.append(launcherImage, createElement("span", "chat-launcher-text", "Ask Jay"));
+
+	widget.append(panel, launcher);
+	document.body.append(widget);
+	document.body.classList.add("has-chat");
+
+	/* Showing messages */
+	// A reply is a list of paragraphs. Each paragraph is a list of parts (text or { text, href, external })
+	// or { list: [...] } for a bulleted list.
+	const link = (text, href, external = false) => ({ text, href, external });
+
+	function renderParts(parent, parts) {
+		parts.forEach((part) => {
+			if (typeof part === "string") {
+				parent.append(part);
+				return;
+			}
+			const anchor = createElement("a", "", part.text);
+			anchor.href = part.href;
+			if (part.external) {
+				anchor.target = "_blank";
+				anchor.rel = "noopener";
+			}
+			parent.append(anchor);
+		});
+	}
+
+	function partsToText(parts) {
+		return parts.map((part) => (typeof part === "string" ? part : part.text)).join("");
+	}
+
+	function addMessage(sender, paragraphs) {
+		const message = createElement("div", `chat-msg chat-msg-${sender}`);
+		message.append(createElement("span", "sr-only", sender === "bot" ? "Jay: " : "You: "));
+		paragraphs.forEach((paragraph) => {
+			if (paragraph && Array.isArray(paragraph.list)) {
+				const list = createElement("ul");
+				paragraph.list.forEach((item) => list.append(createElement("li", "", item)));
+				message.append(list);
+				return;
+			}
+			const text = createElement("p");
+			renderParts(text, paragraph);
+			message.append(text);
+		});
+		log.append(message);
+		log.scrollTop = log.scrollHeight;
+	}
+
+	function announce(paragraphs) {
+		const text = paragraphs
+			.map((paragraph) => (Array.isArray(paragraph.list) ? paragraph.list.join(". ") : partsToText(paragraph)))
+			.join(" ");
+		// Clearing first makes screen readers repeat an answer that is the same as the last one.
+		announcer.textContent = "";
+		window.setTimeout(() => { announcer.textContent = `Jay says: ${text}`; }, 50);
+	}
+
+	/* Answers */
+	const greetingReply = [["Hi, I'm Jay! Ask me about our hours, location, payment, menu prices, lechon sizes or how to order. You can also tap a suggestion below."]];
+	const fallbackReply = [["Sorry, I don't know that one yet. Try one of the suggestions below, or reach our team on the ", link("Contact page", "contact.html"), "."]];
+
+	function hoursReply() {
+		const minutes = manilaMinutesNow();
+		let status = "Yes, we're open right now!";
+		if (minutes < 10 * 60) status = "We're closed right now. We open today at 10 AM.";
+		else if (minutes >= 22 * 60) status = "We're closed for today. We open again tomorrow at 10 AM.";
+		return [[status], ["We're open daily from 10 AM to 10 PM (Philippine time). The last pickup time slot is 9:00 PM."]];
+	}
+
+	function locationReply() {
+		return [
+			["We're at Casimiro Westville, Ligas 2, Bacoor City, Cavite."],
+			[link("Open in Google Maps", mapUrl, true), " · ", link("Contact page", "contact.html")]
+		];
+	}
+
+	function paymentReply(mentionsCard) {
+		return [[`${mentionsCard ? "Sorry, we don't accept credit or debit cards. " : ""}You can pay with cash, GCash or Maya.${mentionsCard ? "" : " We don't accept cards."}`]];
+	}
+
+	function deliveryReply() {
+		return [
+			["Sorry, we don't deliver. We're dine-in and takeout only."],
+			["You can order ahead and pick up at the store: ", link("Order Now", "order.html?tab=order"), "."]
+		];
+	}
+
+	function orderReply() {
+		return [
+			["To order meals, open Order Now, add items with the + buttons, choose dine-in or takeout, pick a date and time, then submit. You'll get a reference number like LDJ-0001."],
+			[link("Order Now", "order.html?tab=order"), " · ", link("Reserve Lechon", "order.html?tab=reserve"), " · ", link("Book an Event", "order.html?tab=event")]
+		];
+	}
+
+	function reserveReply() {
+		return [
+			[`To reserve a whole lechon, open Reserve Lechon, choose a size (the calculator can help), pick a pickup date at least ${RESERVATION_NOTICE_DAYS} days ahead and a time, then submit.`],
+			[link("Reserve Lechon", "order.html?tab=reserve")]
+		];
+	}
+
+	function eventReply() {
+		return [
+			["To book an event, open Book an Event, choose the event type, enter your guest count and date, then submit. Staff will confirm availability."],
+			[link("Book an Event", "order.html?tab=event")]
+		];
+	}
+
+	function trackReply() {
+		return [["You can see your saved requests and their status on the ", link("Orders page", "orders.html"), ". Pending requests can be cancelled there."]];
+	}
+
+	function contactReply() {
+		return [
+			["The quickest way to reach us is our ", link("Facebook page", facebookUrl, true), "."],
+			["You can also visit the store or use the form on the ", link("Contact page", "contact.html"), "."]
+		];
+	}
+
+	// Price range per category, using the admin's current prices.
+	function menuReply() {
+		const entries = [
+			...getMenuItems(),
+			...getLechonSizes().map((size) => ({ ...size, category: "Whole Lechon" }))
+		];
+		const lines = ["Meals", "Snacks & Sides", "Desserts & Drinks", "Add-ons", "Whole Lechon"].map((category) => {
+			const prices = entries.filter((entry) => entry.category === category).map((entry) => entry.price);
+			if (prices.length === 0) return "";
+			const low = Math.min(...prices);
+			const high = Math.max(...prices);
+			return `${category}: ${low === high ? formatMoney(low) : `${formatMoney(low)}–${formatMoney(high)}`}`;
+		}).filter(Boolean);
+		return [["Here are our prices:"], { list: lines }, ["See every item on the ", link("Menu page", "menu.html"), "."]];
+	}
+
+	function lechonPriceReply() {
+		const lines = getLechonSizes().map((size) => `${size.name}: ${formatMoney(size.price)}, serves ${size.serves}${size.soldOut ? " (sold out)" : ""}`);
+		return [["Whole lechon prices:"], { list: lines }, ["Not sure which size? Tell me your guest count, like \"lechon for 40 guests\"."]];
+	}
+
+	function sizeListReply() {
+		const sizes = getLechonSizes();
+		const first = sizes[0];
+		const last = sizes[sizes.length - 1];
+		return [
+			[`We have ${sizes.length} lechon sizes, from ${first.name} (serves ${first.serves}) to ${last.name} (serves ${last.serves}).`],
+			["Tell me your guest count, like \"lechon for 40 guests\", and I'll suggest one. You can also use the calculator on ", link("Reserve Lechon", "order.html?tab=reserve"), "."]
+		];
+	}
+
+	function sizeRecommendationReply(guestCount) {
+		if (!Number.isInteger(guestCount) || guestCount < 1 || guestCount > 500) {
+			return [["Please give a guest count from 1 to 500, like \"lechon for 40 guests\"."]];
+		}
+		const recommendation = recommendLechonSize(guestCount);
+		if (!recommendation) {
+			return [["Sorry, all lechon sizes are sold out right now. Please check back later or ", link("contact us", "contact.html"), "."]];
+		}
+		const { size, idealSize, tooManyGuests } = recommendation;
+		const notes = [];
+		if (idealSize.soldOut) notes.push(`${idealSize.name} is sold out, so this is the ${tooManyGuests ? "largest" : "next"} available size.`);
+		if (tooManyGuests) notes.push(`For more than ${size.maxGuests} guests, contact us about additional lechon.`);
+		const reply = [[`For ${guestCount} guest${guestCount === 1 ? "" : "s"}, I suggest the ${size.name} lechon. It serves ${size.serves} and costs ${formatMoney(size.price)}.`]];
+		if (notes.length > 0) reply.push([notes.join(" ")]);
+		reply.push([
+			link(`Reserve the ${size.name}`, `order.html?tab=reserve&size=${encodeURIComponent(size.name)}`),
+			` · Reservations need at least ${RESERVATION_NOTICE_DAYS} days' notice.`
+		]);
+		return reply;
+	}
+
+	/* Matching menu items and lechon sizes named in a question */
+	const itemKeywords = [
+		["budget", ["Budget Meal"]],
+		["paksiw", ["Lechon Paksiw"]],
+		["unli", ["Lechon Meal with Unli Rice"]],
+		["crew", ["Crew Meal: Rice + Lechon", "Crew Meal: Rice + Lechon + Vegetable", "Crew Meal: Rice + Lechon + Vegetable + Dessert"]],
+		["fries", ["Curly Fries Platter"]],
+		["nachos", ["Crazy Loaded Nachos"]],
+		["salad", ["Fruit Salad"]],
+		["refreshment", ["Refreshments"]],
+		["iced tea", ["Refreshments"]],
+		["juice", ["Refreshments"]],
+		["drink", ["Refreshments"]],
+		["bites", ["Lechon Bites"]],
+		["cheese", ["Cheese Sauce"]]
+	];
+	const sizeAliases = { "X-Large": ["xl"], "XX-Large": ["xxl"], "Super Jumbo": ["superjumbo"], "De Leche": ["deleche"] };
+
+	function findItems(text) {
+		const names = new Set();
+		itemKeywords.forEach(([keyword, itemNames]) => {
+			if (text.includes(keyword)) itemNames.forEach((name) => names.add(name));
+		});
+		return getMenuItems().filter((item) => names.has(item.name));
+	}
+
+	function findSizes(text) {
+		// "-" counts as part of a word so "large" does not match inside "x-large".
+		return getLechonSizes().filter((size) => {
+			const aliases = [size.name.toLowerCase(), ...(sizeAliases[size.name] || [])];
+			return aliases.some((alias) => {
+				const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+				return new RegExp(`(^|[^a-z0-9-])${escaped}($|[^a-z0-9-])`).test(text);
+			});
+		});
+	}
+
+	function priceReply(items, sizes) {
+		const lines = [
+			...items.map((item) => `${item.name}: ${formatMoney(item.price)}${item.soldOut ? " (sold out right now)" : ""}`),
+			...sizes.map((size) => `${size.name} lechon: ${formatMoney(size.price)}, serves ${size.serves}${size.soldOut ? " (sold out right now)" : ""}`)
+		];
+		const reply = [{ list: lines }];
+		const availableSizes = sizes.filter((size) => !size.soldOut);
+		if (availableSizes.length === 1 && items.length === 0) {
+			reply.push([link(`Reserve the ${availableSizes[0].name}`, `order.html?tab=reserve&size=${encodeURIComponent(availableSizes[0].name)}`)]);
+		} else {
+			reply.push(["See everything on the ", link("Menu page", "menu.html"), "."]);
+		}
+		return reply;
+	}
+
+	// Picks an answer by keyword. Order matters: more specific topics are checked first.
+	function getReply(question) {
+		const text = ` ${question.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ").trim()} `;
+		const wordCount = text.trim().split(" ").filter(Boolean).length;
+		const test = (pattern) => pattern.test(text);
+		const asksPrice = test(/\b(price|prices|cost|costs|how much|magkano|presyo)\b/);
+		const mentionsLechon = test(/\blechon\b/);
+
+		// "lechon for 40 guests", "how big for 25 people", "enough to feed 60"
+		const guestMatch = text.match(/(\d{1,4})\s*(?:guests?|people|persons?|pax|tao|bisita|heads?)\b/)
+			|| text.match(/\b(?:for|feed|serve|serves)\s+(\d{1,4})\b/);
+		if (guestMatch) return sizeRecommendationReply(Number(guestMatch[1]));
+
+		if (test(/\b(deliver|delivers|delivery|delivered|grab|foodpanda|lalamove|padala)\b/)) return deliveryReply();
+		if (test(/\b(pay|paying|payment|payments|gcash|maya|paymaya|cash|card|cards|credit|debit|bayad)\b/)) {
+			return paymentReply(test(/\b(card|cards|credit|debit|visa|mastercard)\b/));
+		}
+
+		const items = findItems(text);
+		const sizes = asksPrice || mentionsLechon || wordCount <= 3 ? findSizes(text) : [];
+		if ((items.length > 0 || sizes.length > 0) && (asksPrice || wordCount <= 4)) return priceReply(items, sizes);
+		if (asksPrice && mentionsLechon && items.length === 0) return lechonPriceReply();
+
+		if (test(/\b(open|opening|close|closing|closed|hours?|schedule|bukas|sarado)\b/) || test(/\bwhat time\b/)) return hoursReply();
+		if (test(/\b(where|location|located|address|map|maps|directions?|landmark|saan)\b/)) return locationReply();
+		if (test(/\b(size|sizes|how big|serves?)\b/)) return sizeListReply();
+		if (test(/\b(track|tracking|status|my orders?|cancel|reference)\b/)) return trackReply();
+		if (test(/\b(events?|book|booking|party|catering|wedding|birthday|christening|fiesta|corporate)\b/)) return eventReply();
+		if (test(/\b(reserve|reserving|reservations?|advance)\b/)) return reserveReply();
+		if (test(/\b(order|ordering|buy|pickup|pick up|takeout|take out|dine in|dine-in)\b/)) return orderReply();
+		if (items.length > 0 || sizes.length > 0) return priceReply(items, sizes);
+		if (asksPrice || test(/\b(menu|food|foods|meals?|eat|snacks?|desserts?)\b/)) return menuReply();
+		if (test(/\b(contact|phone|call|number|facebook|fb|message|email|reach)\b/)) return contactReply();
+		if (test(/\b(thanks?|thank you|salamat|ty)\b/)) return [["You're welcome! Enjoy your lechon."]];
+		if (test(/\b(hi|hello|hey|kumusta|kamusta|good (morning|afternoon|evening))\b/)) return greetingReply;
+		return fallbackReply;
+	}
+
+	/* Conversation flow */
+	let pendingReply = null;
+
+	function ask(question) {
+		const trimmed = question.trim();
+		if (!trimmed) return;
+		addMessage("user", [[trimmed]]);
+		const reply = getReply(trimmed);
+		window.clearTimeout(pendingReply);
+		// A short pause feels more natural; skipped when the visitor prefers reduced motion.
+		pendingReply = window.setTimeout(() => {
+			addMessage("bot", reply);
+			announce(reply);
+		}, reducedMotion ? 0 : 350);
+	}
+
+	function openChat() {
+		panel.hidden = false;
+		launcher.setAttribute("aria-expanded", "true");
+		if (log.childElementCount === 0) {
+			addMessage("bot", greetingReply);
+			announce(greetingReply);
+		}
+		input.focus();
+	}
+
+	function closeChat() {
+		panel.hidden = true;
+		launcher.setAttribute("aria-expanded", "false");
+		launcher.focus();
+	}
+
+	launcher.addEventListener("click", () => (panel.hidden ? openChat() : closeChat()));
+	closeButton.addEventListener("click", closeChat);
+	widget.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape" || panel.hidden) return;
+		event.stopPropagation();
+		closeChat();
+	});
+	chips.addEventListener("click", (event) => {
+		const chip = event.target.closest(".chat-chip");
+		if (chip) ask(chip.textContent || "");
+	});
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		ask(input.value);
+		input.value = "";
+		input.focus();
 	});
 });
