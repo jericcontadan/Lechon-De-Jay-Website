@@ -1,7 +1,7 @@
 /* =====================================================================
 	 Lechon De Jay | script.js
-	 Shared: size data · saved orders storage · Manila date/time helpers
-	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard · 7 Store status · 8 Shared scroll and header effects
+	 Shared: size data · saved orders storage · menu settings (prices, sold out) · Manila date/time helpers
+	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard (+ menu availability) · 7 Store status · 8 Shared scroll and header effects · 9 Menu page availability
 	 ===================================================================== */
 
 /* ===== Lechon size calculator data ===== */
@@ -33,6 +33,95 @@ function readSavedOrders() {
 
 function writeSavedOrders(orders) {
 	localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+}
+
+/* ===== Shared menu settings (admin prices and sold-out flags) ===== */
+const MENU_STORAGE_KEY = "lechonDeJayMenu";
+const MENU_PRICE_MAX = 100000;
+
+// Regular menu items with their default prices. Whole lechon sizes come from LECHON_SIZE_DATA.
+const MENU_ITEMS = [
+	{ name: "₱99 Budget Meal", category: "Meals", price: 99 },
+	{ name: "Lechon Paksiw", category: "Meals", price: 149 },
+	{ name: "Lechon Meal with Unli Rice", category: "Meals", price: 129 },
+	{ name: "Crew Meal: Rice + Lechon", category: "Meals", price: 150 },
+	{ name: "Crew Meal: Rice + Lechon + Vegetable", category: "Meals", price: 180 },
+	{ name: "Crew Meal: Rice + Lechon + Vegetable + Dessert", category: "Meals", price: 200 },
+	{ name: "Curly Fries Platter", category: "Snacks & Sides", price: 249 },
+	{ name: "Crazy Loaded Nachos", category: "Snacks & Sides", price: 179 },
+	{ name: "Fruit Salad", category: "Desserts & Drinks", price: 79 },
+	{ name: "Refreshments", category: "Desserts & Drinks", price: 79 },
+	{ name: "Lechon Bites", category: "Add-ons", price: 30 },
+	{ name: "Cheese Sauce", category: "Add-ons", price: 50 }
+];
+
+// Saved settings look like { "item:Fruit Salad": { price: 85, soldOut: true }, "lechon:Regular": { ... } }.
+// Only items that differ from the defaults are stored.
+function menuKey(kind, name) {
+	return `${kind}:${name}`;
+}
+
+function readMenuSettings() {
+	try {
+		const stored = localStorage.getItem(MENU_STORAGE_KEY);
+		if (!stored) return {};
+		const settings = JSON.parse(stored);
+		return settings && typeof settings === "object" && !Array.isArray(settings) ? settings : {};
+	} catch (error) {
+		// Broken or blocked storage falls back to the default menu.
+		return {};
+	}
+}
+
+function writeMenuSettings(settings) {
+	localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(settings));
+}
+
+function isValidMenuPrice(price) {
+	return Number.isInteger(price) && price >= 1 && price <= MENU_PRICE_MAX;
+}
+
+// Returns a copy of a default entry with the saved price and sold-out flag applied.
+function applyMenuSetting(entry, kind, settings) {
+	const key = menuKey(kind, entry.name);
+	const saved = settings[key];
+	const savedPrice = saved ? Number(saved.price) : NaN;
+	return {
+		...entry,
+		kind,
+		key,
+		basePrice: entry.price,
+		price: isValidMenuPrice(savedPrice) ? savedPrice : entry.price,
+		soldOut: Boolean(saved && saved.soldOut === true)
+	};
+}
+
+// Lechon sizes and menu items with current prices; use these instead of the raw lists.
+function getLechonSizes(settings = readMenuSettings()) {
+	return LECHON_SIZE_DATA.map((size) => applyMenuSetting(size, "lechon", settings));
+}
+
+function getMenuItems(settings = readMenuSettings()) {
+	return MENU_ITEMS.map((item) => applyMenuSetting(item, "item", settings));
+}
+
+function formatMoney(amount) {
+	const numericAmount = Number(amount);
+	return `₱${(Number.isFinite(numericAmount) ? numericAmount : 0).toLocaleString("en-PH")}`;
+}
+
+// Adds or removes the "Sold out" badge inside a card or photo container.
+function setSoldOutBadge(container, soldOut) {
+	if (!container) return;
+	let badge = container.querySelector(".badge-sold-out");
+	if (soldOut && !badge) {
+		badge = document.createElement("span");
+		badge.className = "badge badge-sold-out";
+		badge.textContent = "Sold out";
+		container.prepend(badge);
+	} else if (!soldOut && badge) {
+		badge.remove();
+	}
 }
 
 /* ===== Shared Manila date and time helpers ===== */
@@ -390,7 +479,8 @@ document.addEventListener("DOMContentLoaded", () => {
 		const decreaseButton = card.querySelector('[data-quantity-change="-1"]');
 		const increaseButton = card.querySelector('[data-quantity-change="1"]');
 		if (decreaseButton) decreaseButton.disabled = safeQuantity === 0;
-		if (increaseButton) increaseButton.disabled = safeQuantity === 99;
+		// Sold-out items cannot be added (card.dataset.soldOut is set from the admin menu settings).
+		if (increaseButton) increaseButton.disabled = safeQuantity === 99 || card.dataset.soldOut === "true";
 	}
 
 	function showOrderConfirmation(element, message) {
@@ -444,23 +534,89 @@ document.addEventListener("DOMContentLoaded", () => {
 	const requestedTab = new URLSearchParams(window.location.search).get("tab");
 	switchTab(["order", "reserve", "event"].includes(requestedTab) ? requestedTab : "order", false);
 
+	/* Menu availability and admin prices (saved by admin.html under "lechonDeJayMenu") */
 	const sizeSelects = Array.from(document.querySelectorAll('.order-form select[name="size"]'));
-	sizeSelects.forEach((select) => {
-		const placeholder = select.querySelector('option[value=""]');
-		if (!placeholder) return;
-		select.replaceChildren(placeholder);
-		LECHON_SIZE_DATA.forEach((size) => {
-			const option = document.createElement("option");
-			option.value = size.name;
-			option.dataset.price = String(size.price);
-			option.textContent = `${size.name} — ${money(size.price)} (serves ${size.serves})`;
-			select.append(option);
+	const addonCheckboxes = Array.from(document.querySelectorAll('.order-form input[name="addon"]'));
+
+	// Applies saved prices and sold-out flags to every order form.
+	// Returns { form, name } for each chosen item that was removed because it is now sold out.
+	function applyMenuToOrderPage() {
+		const settings = readMenuSettings();
+		const sizes = getLechonSizes(settings);
+		const itemsByName = new Map(getMenuItems(settings).map((item) => [item.name, item]));
+		const removed = [];
+
+		// Lechon size dropdowns: current prices, sold-out sizes cannot be chosen.
+		sizeSelects.forEach((select) => {
+			const placeholder = select.querySelector('option[value=""]');
+			if (!placeholder) return;
+			const previousValue = select.value;
+			select.replaceChildren(placeholder);
+			sizes.forEach((size) => {
+				const option = document.createElement("option");
+				option.value = size.name;
+				option.dataset.price = String(size.price);
+				option.disabled = size.soldOut;
+				option.textContent = `${size.name} — ${money(size.price)} (serves ${size.serves})${size.soldOut ? " — Sold out" : ""}`;
+				select.append(option);
+			});
+			const stillAvailable = sizes.some((size) => size.name === previousValue && !size.soldOut);
+			select.value = stillAvailable ? previousValue : "";
+			if (previousValue && !stillAvailable) removed.push({ form: select.form, name: `${previousValue} lechon` });
 		});
-	});
+
+		// Reservation add-on checkboxes.
+		addonCheckboxes.forEach((checkbox) => {
+			const item = itemsByName.get(checkbox.value);
+			if (!item) return;
+			checkbox.dataset.price = String(item.price);
+			if (item.soldOut && checkbox.checked) {
+				checkbox.checked = false;
+				removed.push({ form: checkbox.form, name: item.name });
+			}
+			checkbox.disabled = item.soldOut;
+			const text = checkbox.closest("label")?.querySelector(".addon-text");
+			if (text) text.textContent = `${item.name} — ${money(item.price)}${item.soldOut ? " (Sold out)" : ""}`;
+		});
+
+		// Order Now item cards.
+		if (orderForm) {
+			orderForm.querySelectorAll("[data-order-item]").forEach((card) => {
+				const item = itemsByName.get(card.dataset.itemName);
+				if (!item) return;
+				card.dataset.price = String(item.price);
+				card.dataset.soldOut = String(item.soldOut);
+				const priceText = card.querySelector(".order-item-price");
+				if (priceText) priceText.textContent = money(item.price);
+				card.classList.toggle("is-sold-out", item.soldOut);
+				setSoldOutBadge(card, item.soldOut);
+				if (item.soldOut && getOrderCardQuantity(card) > 0) removed.push({ form: orderForm, name: item.name });
+				setOrderCardQuantity(card, item.soldOut ? 0 : getOrderCardQuantity(card));
+			});
+		}
+		return removed;
+	}
+
+	// Tells the customer which chosen items sold out, in the confirmation area of each affected form.
+	function showRemovedItems(removed) {
+		const namesByForm = new Map();
+		removed.forEach(({ form, name }) => {
+			if (!form) return;
+			namesByForm.set(form, [...(namesByForm.get(form) || []), name]);
+		});
+		namesByForm.forEach((names, form) => {
+			const confirmation = form.querySelector("[data-order-confirmation]");
+			if (!confirmation) return;
+			const plural = names.length > 1;
+			showOrderConfirmation(confirmation, `Sorry, ${names.join(", ")} ${plural ? "are" : "is"} now sold out and ${plural ? "were" : "was"} removed. Please review your request.`);
+		});
+	}
+
+	applyMenuToOrderPage();
 
 	const requestedSize = new URLSearchParams(window.location.search).get("size");
 	const reservationSizeSelect = document.querySelector('[data-order-type="reservation"] select[name="size"]');
-	if (requestedSize && reservationSizeSelect && LECHON_SIZE_DATA.some((size) => size.name === requestedSize)) {
+	if (requestedSize && reservationSizeSelect && getLechonSizes().some((size) => size.name === requestedSize && !size.soldOut)) {
 		reservationSizeSelect.value = requestedSize;
 	}
 
@@ -517,16 +673,20 @@ document.addEventListener("DOMContentLoaded", () => {
 		updateEventCardSelection();
 	}
 
+	// Order Now live total (uses each card's current price).
+	function updateOrderTotal() {
+		if (!orderForm || !totalOutput) return;
+		const total = Array.from(orderForm.querySelectorAll("[data-order-item]")).reduce((sum, card) => {
+			const quantity = getOrderCardQuantity(card);
+			const price = Math.max(0, Math.trunc(Number(card.dataset.price) || 0));
+			return sum + price * quantity;
+		}, 0);
+		totalOutput.textContent = money(total);
+	}
+
 	if (orderForm && totalOutput) {
 		const itemError = document.getElementById("item-error");
-		function updateTotal() {
-			const total = Array.from(orderForm.querySelectorAll("[data-order-item]")).reduce((sum, card) => {
-				const quantity = getOrderCardQuantity(card);
-				const price = Math.max(0, Math.trunc(Number(card.dataset.price) || 0));
-				return sum + price * quantity;
-			}, 0);
-			totalOutput.textContent = money(total);
-		}
+		const updateTotal = updateOrderTotal;
 
 		orderForm.addEventListener("click", (event) => {
 			const button = event.target.closest("[data-quantity-change]");
@@ -546,7 +706,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		if (requestedItem) {
 			const matchingCard = Array.from(orderForm.querySelectorAll("[data-order-item]"))
 				.find((card) => card.dataset.itemName?.toLowerCase() === requestedItem.toLowerCase());
-			if (matchingCard) setOrderCardQuantity(matchingCard, 1);
+			if (matchingCard && matchingCard.dataset.soldOut !== "true") setOrderCardQuantity(matchingCard, 1);
 		}
 		updateTotal();
 	}
@@ -589,13 +749,14 @@ document.addEventListener("DOMContentLoaded", () => {
 	/* Reserve Lechon live total (size + add-ons) */
 	const reservationForm = document.querySelector('[data-order-type="reservation"]');
 	const reservationTotalOutput = document.getElementById("reservation-total");
+	function updateReservationTotal() {
+		if (!reservationForm || !reservationTotalOutput) return;
+		// Uses the same items that get saved, so the shown total matches the saved total.
+		const total = getFormItems(reservationForm, "reservation")
+			.reduce((sum, item) => sum + item.price * item.quantity, 0);
+		reservationTotalOutput.textContent = money(total);
+	}
 	if (reservationForm && reservationTotalOutput) {
-		function updateReservationTotal() {
-			// Uses the same items that get saved, so the shown total matches the saved total.
-			const total = getFormItems(reservationForm, "reservation")
-				.reduce((sum, item) => sum + item.price * item.quantity, 0);
-			reservationTotalOutput.textContent = money(total);
-		}
 		reservationForm.addEventListener("change", (event) => {
 			const control = event.target;
 			if (control.name === "size" || control.name === "addon") updateReservationTotal();
@@ -610,6 +771,15 @@ document.addEventListener("DOMContentLoaded", () => {
 			const confirmation = form.querySelector("[data-order-confirmation]");
 			const type = form.dataset.orderType;
 			if (!confirmation || !type) return;
+
+			// Read the menu again in case the admin changed prices or sold-out items after this page loaded.
+			const soldOutRemovals = applyMenuToOrderPage();
+			updateOrderTotal();
+			updateReservationTotal();
+			if (soldOutRemovals.length > 0) {
+				showRemovedItems(soldOutRemovals);
+				return;
+			}
 
 			// Field errors were already shown by the validation section (it runs first).
 			// The menu item check runs here too, so its error appears together with them.
@@ -679,6 +849,15 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 		});
 	});
+
+	// Update prices and sold-out items live when the admin changes the menu in another tab.
+	window.addEventListener("storage", (event) => {
+		if (event.key !== MENU_STORAGE_KEY && event.key !== null) return;
+		const removed = applyMenuToOrderPage();
+		updateOrderTotal();
+		updateReservationTotal();
+		showRemovedItems(removed);
+	});
 });
 
 /* ===== 4. Lechon size calculators ===== */
@@ -717,17 +896,35 @@ document.addEventListener("DOMContentLoaded", () => {
 				return;
 			}
 
-			recommendedSize = LECHON_SIZE_DATA.find((size) => guestCount <= size.maxGuests)
-				|| LECHON_SIZE_DATA[LECHON_SIZE_DATA.length - 1];
-			const extraLechonNote = guestCount > recommendedSize.maxGuests
-				? " For more than 130 guests, contact us about additional lechon."
+			// Current admin prices; sold-out sizes are skipped.
+			const sizes = getLechonSizes();
+			const availableSizes = sizes.filter((size) => !size.soldOut);
+			if (availableSizes.length === 0) {
+				recommendedSize = null;
+				result.textContent = "All lechon sizes are sold out right now. Please contact the store.";
+				useSizeButton.disabled = true;
+				return;
+			}
+
+			const idealSize = sizes.find((size) => guestCount <= size.maxGuests) || sizes[sizes.length - 1];
+			recommendedSize = availableSizes.find((size) => guestCount <= size.maxGuests)
+				|| availableSizes[availableSizes.length - 1];
+			const soldOutNote = idealSize.soldOut
+				? ` (${idealSize.name} is sold out, so this is the ${recommendedSize.maxGuests >= guestCount ? "next" : "largest"} available size.)`
 				: "";
-			result.textContent = `Recommended: ${recommendedSize.name}. Serves ${recommendedSize.serves} guests. Estimated price: ${money(recommendedSize.price)} per lechon.${extraLechonNote}`;
+			const extraLechonNote = guestCount > recommendedSize.maxGuests
+				? ` For more than ${recommendedSize.maxGuests} guests, contact us about additional lechon.`
+				: "";
+			result.textContent = `Recommended: ${recommendedSize.name}. Serves ${recommendedSize.serves} guests. Estimated price: ${money(recommendedSize.price)} per lechon.${soldOutNote}${extraLechonNote}`;
 			useSizeButton.disabled = false;
 		}
 
 		guestsInput.addEventListener("input", updateRecommendation);
 		guestsInput.addEventListener("change", updateRecommendation);
+		// Refresh the suggestion when the admin changes lechon prices or availability in another tab.
+		window.addEventListener("storage", (event) => {
+			if (event.key === MENU_STORAGE_KEY || event.key === null) updateRecommendation();
+		});
 		useSizeButton.addEventListener("click", () => {
 			if (!recommendedSize) return;
 
@@ -1208,6 +1405,196 @@ document.addEventListener("DOMContentLoaded", () => {
 		});
 	}
 
+	/* Menu availability editor (saved under "lechonDeJayMenu") */
+	const menuTable = document.getElementById("menu-availability-table");
+	const menuFeedback = document.getElementById("menu-feedback");
+	const resetMenuButton = document.getElementById("reset-menu");
+	const menuCategories = ["Whole Lechon", "Meals", "Snacks & Sides", "Desserts & Drinks", "Add-ons"];
+	let menuFieldId = 0;
+
+	function setMenuFeedback(message) {
+		if (menuFeedback) menuFeedback.textContent = message;
+	}
+
+	// Every lechon size and menu item, with the current price and sold-out flag.
+	function getAllMenuEntries(settings = readMenuSettings()) {
+		return [
+			...getLechonSizes(settings).map((size) => ({ ...size, category: "Whole Lechon", label: `Lechon: ${size.name}` })),
+			...getMenuItems(settings).map((item) => ({ ...item, label: item.name }))
+		];
+	}
+
+	// Saves one item. Entries that match the defaults are removed so storage stays small.
+	function saveMenuEntry(key, changes) {
+		const settings = readMenuSettings();
+		const entry = getAllMenuEntries(settings).find((menuEntry) => menuEntry.key === key);
+		if (!entry) throw new Error(`Menu item ${key} was not found.`);
+		const next = { price: entry.price, soldOut: entry.soldOut, ...changes };
+		if (next.price === entry.basePrice && !next.soldOut) delete settings[key];
+		else settings[key] = next;
+		writeMenuSettings(settings);
+		return { ...entry, ...next };
+	}
+
+	// Updates one table row in place so keyboard focus is not lost.
+	function updateMenuRow(row, entry) {
+		const input = row.querySelector(".menu-price-input");
+		const hint = row.querySelector(".menu-price-hint");
+		const status = row.querySelector(".status");
+		const toggle = row.querySelector(".menu-toggle");
+		if (input) {
+			input.value = String(entry.price);
+			input.classList.remove("invalid");
+			input.removeAttribute("aria-invalid");
+		}
+		if (hint) hint.textContent = entry.price !== entry.basePrice ? `Default ${money(entry.basePrice)}` : "";
+		if (status) {
+			status.className = `status ${entry.soldOut ? "status-sold-out" : "status-available"}`;
+			status.textContent = entry.soldOut ? "Sold out" : "Available";
+		}
+		if (toggle) {
+			toggle.dataset.soldOut = String(entry.soldOut);
+			toggle.className = `btn btn-sm menu-toggle ${entry.soldOut ? "btn-primary" : "btn-outline"}`;
+			const toggleText = toggle.querySelector(".menu-toggle-text");
+			if (toggleText) toggleText.textContent = entry.soldOut ? "Mark available" : "Mark sold out";
+		}
+	}
+
+	function createMenuRow(entry) {
+		const row = document.createElement("tr");
+		row.dataset.menuKey = entry.key;
+
+		const nameCell = document.createElement("td");
+		nameCell.textContent = entry.label;
+		if (entry.serves) {
+			const serves = document.createElement("span");
+			serves.className = "small";
+			serves.textContent = ` Serves ${entry.serves}`;
+			nameCell.append(document.createElement("br"), serves);
+		}
+
+		menuFieldId += 1;
+		const inputId = `menu-price-${menuFieldId}`;
+		const priceCell = document.createElement("td");
+		const label = document.createElement("label");
+		label.className = "sr-only";
+		label.htmlFor = inputId;
+		label.textContent = `Price of ${entry.label} in pesos`;
+		const input = document.createElement("input");
+		input.id = inputId;
+		input.className = "menu-price-input";
+		input.type = "number";
+		input.min = "1";
+		input.max = String(MENU_PRICE_MAX);
+		input.step = "1";
+		input.inputMode = "numeric";
+		input.dataset.label = entry.label;
+		const hint = document.createElement("span");
+		hint.id = `${inputId}-hint`;
+		hint.className = "small menu-price-hint";
+		input.setAttribute("aria-describedby", hint.id);
+		priceCell.append(label, input, hint);
+
+		// Status pill; text and color are set by updateMenuRow.
+		const statusCell = document.createElement("td");
+		const status = document.createElement("span");
+		status.className = "status";
+		statusCell.append(status);
+
+		// Toggle button; the hidden item name makes it "Mark sold out: Fruit Salad" for screen readers.
+		const toggleCell = document.createElement("td");
+		const toggle = document.createElement("button");
+		toggle.type = "button";
+		toggle.className = "menu-toggle";
+		const toggleText = document.createElement("span");
+		toggleText.className = "menu-toggle-text";
+		const toggleName = document.createElement("span");
+		toggleName.className = "sr-only";
+		toggleName.textContent = `: ${entry.label}`;
+		toggle.append(toggleText, toggleName);
+		toggleCell.append(toggle);
+
+		row.append(nameCell, priceCell, statusCell, toggleCell);
+		updateMenuRow(row, entry);
+		return row;
+	}
+
+	function renderMenuEditor() {
+		if (!menuTable) return;
+		menuTable.querySelectorAll("tbody").forEach((body) => body.remove());
+		const entries = getAllMenuEntries();
+		menuCategories.forEach((category) => {
+			const group = entries.filter((entry) => entry.category === category);
+			if (group.length === 0) return;
+			const body = document.createElement("tbody");
+			const headingRow = document.createElement("tr");
+			headingRow.className = "menu-editor-group";
+			const heading = document.createElement("th");
+			heading.scope = "rowgroup";
+			heading.colSpan = 4;
+			heading.textContent = category;
+			headingRow.append(heading);
+			body.append(headingRow);
+			group.forEach((entry) => body.append(createMenuRow(entry)));
+			menuTable.append(body);
+		});
+	}
+
+	if (menuTable) {
+		// Price edits are saved when the field changes (Enter or leaving the field).
+		menuTable.addEventListener("change", (event) => {
+			const input = event.target;
+			if (!(input instanceof HTMLInputElement) || !input.classList.contains("menu-price-input")) return;
+			const row = input.closest("tr[data-menu-key]");
+			if (!row) return;
+			const price = Number(input.value);
+			if (input.value.trim() === "" || !isValidMenuPrice(price)) {
+				input.classList.add("invalid");
+				input.setAttribute("aria-invalid", "true");
+				setMenuFeedback(`Enter a whole peso amount from 1 to ${MENU_PRICE_MAX.toLocaleString("en-PH")} for ${input.dataset.label}.`);
+				return;
+			}
+			try {
+				const entry = saveMenuEntry(row.dataset.menuKey, { price });
+				updateMenuRow(row, entry);
+				setMenuFeedback(`${entry.label} price set to ${money(entry.price)}.`);
+			} catch (error) {
+				console.error("Could not save the menu price.", error);
+				setMenuFeedback("The price could not be saved in this browser.");
+			}
+		});
+
+		// Sold out / Available toggle.
+		menuTable.addEventListener("click", (event) => {
+			const toggle = event.target.closest(".menu-toggle");
+			if (!toggle || !menuTable.contains(toggle)) return;
+			const row = toggle.closest("tr[data-menu-key]");
+			if (!row) return;
+			try {
+				const entry = saveMenuEntry(row.dataset.menuKey, { soldOut: toggle.dataset.soldOut !== "true" });
+				updateMenuRow(row, entry);
+				setMenuFeedback(`${entry.label} is now ${entry.soldOut ? "sold out" : "available"}.`);
+			} catch (error) {
+				console.error("Could not save menu availability.", error);
+				setMenuFeedback("Availability could not be saved in this browser.");
+			}
+		});
+	}
+
+	if (resetMenuButton) {
+		resetMenuButton.addEventListener("click", () => {
+			if (!window.confirm("Reset all menu prices and sold-out items to the defaults?")) return;
+			try {
+				localStorage.removeItem(MENU_STORAGE_KEY);
+				renderMenuEditor();
+				setMenuFeedback("Menu reset. All items are available at their default prices.");
+			} catch (error) {
+				console.error("Could not reset the menu.", error);
+				setMenuFeedback("The menu could not be reset in this browser.");
+			}
+		});
+	}
+
 	pinForm.addEventListener("submit", (event) => {
 		event.preventDefault();
 		if (pinInput.value !== demoPin) {
@@ -1221,6 +1608,7 @@ document.addEventListener("DOMContentLoaded", () => {
 		dashboard.hidden = false;
 		feedback.textContent = "";
 		renderDashboard();
+		renderMenuEditor();
 	});
 
 	if (loadDemoButton) {
@@ -1257,6 +1645,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 	window.addEventListener("storage", (event) => {
 		if (event.key === ORDERS_STORAGE_KEY && !dashboard.hidden) renderDashboard();
+		if ((event.key === MENU_STORAGE_KEY || event.key === null) && !dashboard.hidden) renderMenuEditor();
 	});
 });
 
@@ -1320,4 +1709,54 @@ document.addEventListener("DOMContentLoaded", () => {
 		observer.observe(target);
 	});
 	document.body.classList.add("motion-reveal-enabled");
+});
+
+/* ===== 9. Menu page availability (prices and sold-out badges from the admin menu) ===== */
+document.addEventListener("DOMContentLoaded", () => {
+	if (!document.body || document.body.dataset.page !== "menu") return;
+
+	// Cards are matched by data-menu-item (regular items) or data-lechon-size (whole lechon).
+	const cards = Array.from(document.querySelectorAll(".menu-card[data-menu-item], .menu-card[data-lechon-size]"));
+	if (cards.length === 0) return;
+
+	// Links cannot use the disabled attribute, so the href is stored and removed instead.
+	function setLinkDisabled(link, disabled) {
+		if (disabled) {
+			if (link.hasAttribute("href")) link.dataset.href = link.getAttribute("href");
+			link.removeAttribute("href");
+			link.setAttribute("role", "link");
+			link.setAttribute("aria-disabled", "true");
+			link.classList.add("is-disabled");
+		} else if (link.dataset.href) {
+			link.setAttribute("href", link.dataset.href);
+			delete link.dataset.href;
+			link.removeAttribute("role");
+			link.removeAttribute("aria-disabled");
+			link.classList.remove("is-disabled");
+		}
+	}
+
+	function applyMenuToMenuPage() {
+		const settings = readMenuSettings();
+		const itemsByName = new Map(getMenuItems(settings).map((item) => [item.name, item]));
+		const sizesByName = new Map(getLechonSizes(settings).map((size) => [size.name, size]));
+
+		cards.forEach((card) => {
+			const entry = card.dataset.lechonSize
+				? sizesByName.get(card.dataset.lechonSize)
+				: itemsByName.get(card.dataset.menuItem);
+			if (!entry) return;
+			const price = card.querySelector(".price");
+			if (price) price.textContent = formatMoney(entry.price);
+			card.classList.toggle("is-sold-out", entry.soldOut);
+			setSoldOutBadge(card.querySelector(".menu-image"), entry.soldOut);
+			const link = card.querySelector("a.btn");
+			if (link) setLinkDisabled(link, entry.soldOut);
+		});
+	}
+
+	applyMenuToMenuPage();
+	window.addEventListener("storage", (event) => {
+		if (event.key === MENU_STORAGE_KEY || event.key === null) applyMenuToMenuPage();
+	});
 });

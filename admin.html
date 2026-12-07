@@ -74,6 +74,21 @@
           </table>
         </div>
       </section>
+
+      <!-- Menu availability: prices and sold-out items, saved in this browser under "lechonDeJayMenu" -->
+      <section class="admin-panel" aria-labelledby="menu-availability-heading">
+        <h2 id="menu-availability-heading">Menu availability</h2>
+        <p class="note">Mark items sold out or change prices in whole pesos. Changes are saved in this browser and are used on the Menu and Order pages, including totals and the lechon size calculator.</p>
+        <div class="admin-toolbar">
+          <button class="btn btn-danger" id="reset-menu" type="button">Reset menu</button>
+        </div>
+        <p class="form-status" id="menu-feedback" role="status" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table class="data menu-editor" id="menu-availability-table">
+            <thead><tr><th scope="col">Item</th><th scope="col">Price (₱)</th><th scope="col">Status</th><th scope="col">Availability</th></tr></thead>
+          </table>
+        </div>
+      </section>
     </div>
   </main>
 

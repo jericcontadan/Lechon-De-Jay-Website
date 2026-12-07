@@ -163,6 +163,11 @@ code { background: #fff; padding: 1px 6px; border-radius: 4px; border: 1px solid
 .menu-card .price { font-weight: 700; color: var(--red); margin-bottom: 4px; }
 .menu-card .btn { width: auto; align-self: flex-start; }
 .badge { position: absolute; top: 12px; left: 12px; background: var(--gold); color: var(--brown); font-weight: 700; font-size: .85rem; padding: 4px 14px; border-radius: 8px; }
+/* Sold-out items (set from the admin menu availability settings) */
+.badge-sold-out { z-index: 1; background: var(--red); color: #fff; }
+.order-item-card { position: relative; }
+.menu-card.is-sold-out .menu-photo, .order-item-card.is-sold-out .order-item-photo { filter: grayscale(.8); opacity: .7; }
+.btn.is-disabled { opacity: .55; cursor: not-allowed; pointer-events: none; }
 .addon-list { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .addon-list li { background: #fff; border: 2px solid var(--brown); border-radius: var(--radius); padding: var(--s1) var(--s2); display: flex; justify-content: space-between; align-items: center; gap: var(--s1); }
 
@@ -236,6 +241,8 @@ table.data td .small { font-size: .8rem; color: #5a4a42; }
 .status-confirmed, .status-preparing, .status-ready, .status-ready-for-pickup { background: var(--brown); color: #fff; }
 .status-completed { background: var(--green); color: #fff; }
 .status-cancelled, .status-declined { background: var(--red); color: #fff; }
+.status-available { background: var(--green); color: #fff; }
+.status-sold-out { background: var(--red); color: #fff; }
 ol.progress { list-style: none; display: flex; gap: 4px; margin: var(--s1) 0; flex-wrap: wrap; }
 ol.progress li { flex: 1 1 110px; text-align: center; font-size: .8rem; font-weight: 600; padding: 6px 4px; border: 2px solid var(--photo-line); border-radius: 6px; background: var(--white); color: #5a4a42; }
 ol.progress li.done { background: var(--brown); border-color: var(--brown); color: #fff; }
@@ -264,6 +271,12 @@ ol.progress li.current { background: var(--gold); border-color: var(--brown); co
 .sales-chart-box { grid-column: 1 / -1; }
 .chart-box ol, .chart-box ul { padding-left: var(--s3); }
 .admin-actions { min-width: 270px; }
+/* Menu availability editor */
+table.data.menu-editor td { vertical-align: middle; }
+.menu-editor .menu-editor-group th { background: var(--gold); color: var(--brown); }
+.menu-editor .menu-price-input { max-width: 130px; }
+.menu-editor .menu-price-hint { display: block; }
+.menu-editor .menu-toggle { min-width: 140px; white-space: nowrap; }
 .cal-nav { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s1); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: var(--s2); }
 .cal-head { font-weight: 700; text-align: center; background: var(--brown); color: var(--white); padding: 4px; border-radius: 4px; font-size: .85rem; }
