@@ -1,5 +1,6 @@
 /* =====================================================================
 	 Lechon De Jay | script.js
+	 Shared: size data · saved orders storage · Manila date/time helpers
 	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard · 7 Store status · 8 Shared scroll and header effects
 	 ===================================================================== */
 
@@ -32,6 +33,64 @@ function readSavedOrders() {
 
 function writeSavedOrders(orders) {
 	localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+}
+
+/* ===== Shared Manila date and time helpers ===== */
+const MANILA_TIME_ZONE = "Asia/Manila";
+const RESERVATION_NOTICE_DAYS = 2;
+
+// Today's date in Manila as "YYYY-MM-DD", whatever the visitor's own time zone is.
+function manilaDateString(date = new Date()) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone: MANILA_TIME_ZONE,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit"
+	}).formatToParts(date);
+	const part = (type) => parts.find((value) => value.type === type)?.value || "";
+	return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+// Minutes since midnight in Manila (e.g. 2:30 PM → 870).
+function manilaMinutesNow(date = new Date()) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone: MANILA_TIME_ZONE,
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23"
+	}).formatToParts(date);
+	const hour = Number(parts.find((part) => part.type === "hour")?.value || 0) % 24;
+	const minute = Number(parts.find((part) => part.type === "minute")?.value || 0);
+	return hour * 60 + minute;
+}
+
+// Adds whole days to a "YYYY-MM-DD" string and returns a new "YYYY-MM-DD" string.
+function addDaysToDateString(dateString, days) {
+	const [year, month, day] = String(dateString).split("-").map(Number);
+	return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
+}
+
+// Converts a time slot label such as "2:00 PM" to minutes since midnight, or null.
+function timeSlotToMinutes(label) {
+	const match = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec(String(label).trim());
+	if (!match) return null;
+	const hour = (Number(match[1]) % 12) + (match[3].toUpperCase() === "PM" ? 12 : 0);
+	return hour * 60 + Number(match[2]);
+}
+
+// True when the slot is today (Manila time) and its start time has already passed.
+function isPastTimeSlot(dateString, timeLabel, now = new Date()) {
+	if (!dateString || dateString !== manilaDateString(now)) return false;
+	const minutes = timeSlotToMinutes(timeLabel);
+	return minutes !== null && minutes <= manilaMinutesNow(now);
+}
+
+// Earliest date a form accepts: reservations need notice, other forms allow today.
+function earliestDateForForm(form) {
+	const today = manilaDateString();
+	return form && form.dataset.orderType === "reservation"
+		? addDaysToDateString(today, RESERVATION_NOTICE_DAYS)
+		: today;
 }
 
 /* ===== 1. Form validation ===== */
@@ -111,10 +170,27 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (password && control.value !== password.value) return "Passwords do not match.";
 		}
 
+		// Dates are compared in Manila time so the rules match the store's clock.
 		if (name === "date" && value) {
-			const today = new Date();
-			const localToday = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
-			if (value < localToday) return "Choose today or a future date.";
+			const today = manilaDateString();
+			if (form.dataset.orderType === "reservation" && value < earliestDateForForm(form)) {
+				return "Reservations need at least 2 days' notice.";
+			}
+			if (value < today) return "Choose today or a future date.";
+
+			const timeSelect = form.elements.namedItem("time");
+			if (value === today && timeSelect instanceof HTMLSelectElement) {
+				const hasOpenSlot = Array.from(timeSelect.options)
+					.some((option) => option.value && !isPastTimeSlot(value, option.value));
+				if (!hasOpenSlot) return "No pickup times are left today. Choose a later date.";
+			}
+		}
+
+		if (name === "time" && value) {
+			const dateControl = form.elements.namedItem("date");
+			if (dateControl && isPastTimeSlot(dateControl.value, value)) {
+				return "This pickup time has already passed. Choose a later time.";
+			}
 		}
 
 		if (name === "guests" && value && (!Number.isFinite(Number(value)) || Number(value) <= 0)) {
@@ -182,6 +258,11 @@ document.addEventListener("DOMContentLoaded", () => {
 			if (control.name === "password") {
 				const confirmation = form.elements.namedItem("confirm");
 				if (confirmation && confirmation !== control) validateField(confirmation, form);
+			}
+			// A new date can make an already chosen time valid or past, so check it again.
+			if (control.name === "date") {
+				const timeControl = form.elements.namedItem("time");
+				if (timeControl && timeControl.value && controls.includes(timeControl)) validateField(timeControl, form);
 			}
 		});
 
@@ -383,6 +464,37 @@ document.addEventListener("DOMContentLoaded", () => {
 		reservationSizeSelect.value = requestedSize;
 	}
 
+	/* Pickup dates and time slots (Manila time) */
+	const scheduleForms = Array.from(document.querySelectorAll(".order-form")).filter((form) => {
+		return form.elements.namedItem("date") instanceof HTMLInputElement
+			&& form.elements.namedItem("time") instanceof HTMLSelectElement;
+	});
+
+	// Sets the earliest allowed date and disables time slots that have passed today.
+	// A past time that was already chosen stays selected so validation can explain why it is blocked.
+	function updateSchedule(form) {
+		const dateInput = form.elements.namedItem("date");
+		const timeSelect = form.elements.namedItem("time");
+		dateInput.min = earliestDateForForm(form);
+		Array.from(timeSelect.options).forEach((option) => {
+			if (!option.value) return;
+			option.disabled = isPastTimeSlot(dateInput.value, option.value);
+		});
+	}
+
+	scheduleForms.forEach((form) => {
+		const dateInput = form.elements.namedItem("date");
+		dateInput.addEventListener("input", () => updateSchedule(form));
+		dateInput.addEventListener("change", () => updateSchedule(form));
+		// The reset event fires before fields are cleared, so update on the next tick.
+		form.addEventListener("reset", () => window.setTimeout(() => updateSchedule(form), 0));
+		updateSchedule(form);
+	});
+	if (scheduleForms.length > 0) {
+		// Keep slots current if the page stays open while time passes.
+		window.setInterval(() => scheduleForms.forEach(updateSchedule), 60 * 1000);
+	}
+
 	/* Event type selection */
 	const eventForm = document.querySelector('[data-order-type="event"]');
 	const eventTypeSelect = eventForm?.querySelector('select[name="eventType"]');
@@ -474,6 +586,24 @@ document.addEventListener("DOMContentLoaded", () => {
 		return items;
 	}
 
+	/* Reserve Lechon live total (size + add-ons) */
+	const reservationForm = document.querySelector('[data-order-type="reservation"]');
+	const reservationTotalOutput = document.getElementById("reservation-total");
+	if (reservationForm && reservationTotalOutput) {
+		function updateReservationTotal() {
+			// Uses the same items that get saved, so the shown total matches the saved total.
+			const total = getFormItems(reservationForm, "reservation")
+				.reduce((sum, item) => sum + item.price * item.quantity, 0);
+			reservationTotalOutput.textContent = money(total);
+		}
+		reservationForm.addEventListener("change", (event) => {
+			const control = event.target;
+			if (control.name === "size" || control.name === "addon") updateReservationTotal();
+		});
+		reservationForm.addEventListener("reset", () => window.setTimeout(updateReservationTotal, 0));
+		updateReservationTotal();
+	}
+
 	document.querySelectorAll(".order-form").forEach((form) => {
 		form.addEventListener("submit", (event) => {
 			event.preventDefault();
@@ -481,17 +611,24 @@ document.addEventListener("DOMContentLoaded", () => {
 			const type = form.dataset.orderType;
 			if (!confirmation || !type) return;
 
-			if (form.querySelector(".invalid")) {
-				form.querySelector(".invalid").focus();
+			// Field errors were already shown by the validation section (it runs first).
+			// The menu item check runs here too, so its error appears together with them.
+			const items = getFormItems(form, type);
+			const missingItems = type === "order" && items.length === 0;
+			if (type === "order") {
+				const itemError = document.getElementById("item-error");
+				if (itemError) itemError.textContent = missingItems ? "Choose at least one menu item." : "";
+			}
+
+			if (missingItems) {
+				// The item list is above every other field, so it gets focus first.
+				const firstIncreaseButton = form.querySelector('[data-order-item] [data-quantity-change="1"]:not(:disabled)');
+				if (firstIncreaseButton) firstIncreaseButton.focus();
 				return;
 			}
 
-			const items = getFormItems(form, type);
-			if (type === "order" && items.length === 0) {
-				const itemError = document.getElementById("item-error");
-				if (itemError) itemError.textContent = "Choose at least one menu item.";
-				const firstIncreaseButton = form.querySelector('[data-order-item] [data-quantity-change="1"]');
-				if (firstIncreaseButton) firstIncreaseButton.focus();
+			if (form.querySelector(".invalid")) {
+				form.querySelector(".invalid").focus();
 				return;
 			}
 
@@ -791,20 +928,9 @@ document.addEventListener("DOMContentLoaded", () => {
 	const clearDataButton = document.getElementById("clear-admin-data");
 	const demoNotice = document.getElementById("demo-data-notice");
 
-	function manilaDateString(date = new Date()) {
-		const parts = new Intl.DateTimeFormat("en-US", {
-			timeZone: "Asia/Manila",
-			year: "numeric",
-			month: "2-digit",
-			day: "2-digit"
-		}).formatToParts(date);
-		const part = (type) => parts.find((value) => value.type === type)?.value || "";
-		return `${part("year")}-${part("month")}-${part("day")}`;
-	}
-
+	// manilaDateString and addDaysToDateString are the shared helpers at the top of this file.
 	function dateDaysAgo(daysAgo) {
-		const [year, month, day] = manilaDateString().split("-").map(Number);
-		return new Date(Date.UTC(year, month - 1, day - daysAgo)).toISOString().slice(0, 10);
+		return addDaysToDateString(manilaDateString(), -daysAgo);
 	}
 
 	function orderActivityDate(order) {
@@ -1027,7 +1153,8 @@ document.addEventListener("DOMContentLoaded", () => {
 		}, 0);
 		setMetric(metricElements.today, String(orders.filter((order) => order && orderActivityDate(order) === today).length));
 		setMetric(metricElements.sales, money(totalSales));
-		setMetric(metricElements.average, money(salesOrders.length ? totalSales / salesOrders.length : 0));
+		// Average order is rounded to whole pesos.
+		setMetric(metricElements.average, money(salesOrders.length ? Math.round(totalSales / salesOrders.length) : 0));
 		setMetric(metricElements.pending, String(orders.filter((order) => order && order.status === "Pending").length));
 
 		if (demoNotice) demoNotice.hidden = !orders.some((order) => order && order.demo === true);
