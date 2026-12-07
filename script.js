@@ -1,7 +1,7 @@
 /* =====================================================================
 	 Lechon De Jay | script.js
 	 Shared: size data · saved orders storage · menu settings (prices, sold out) · Manila date/time helpers
-	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard (+ menu availability) · 7 Store status · 8 Shared scroll and header effects · 9 Menu page availability · 10 Ask Jay chat
+	 Sections: 1 Form validation · 2 Menu category filter · 3 Order forms · 4 Size calculators · 5 Saved order tracker · 6 Admin dashboard (+ menu availability) · 7 Store status · 8 Shared scroll and header effects · 9 Menu page availability · 10 Ask Jay chat · 11 Service worker (installable app)
 	 ===================================================================== */
 
 /* ===== Lechon size calculator data ===== */
@@ -2461,3 +2461,15 @@ document.addEventListener("DOMContentLoaded", () => {
 		input.focus();
 	});
 });
+
+/* ===== 11. Installable app: service worker registration ===== */
+// Service workers need https (GitHub Pages) or localhost, so other cases (like opening the file directly) are skipped.
+// The relative path keeps the worker's scope at the site folder, e.g. /Lechon-De-Jay-Website/ on GitHub Pages.
+if ("serviceWorker" in navigator
+	&& (window.location.protocol === "https:" || ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname))) {
+	window.addEventListener("load", () => {
+		navigator.serviceWorker.register("service-worker.js").catch((error) => {
+			console.warn("Offline support is not available in this browser.", error);
+		});
+	});
+}

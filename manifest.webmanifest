@@ -1,0 +1,16 @@
+{
+  "name": "Lechon De Jay",
+  "short_name": "Lechon De Jay",
+  "description": "Order meals, reserve whole lechon and book events with Lechon De Jay in Bacoor, Cavite.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FBF3EE",
+  "theme_color": "#3B1F14",
+  "lang": "en",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
