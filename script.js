@@ -1408,7 +1408,7 @@ document.addEventListener("DOMContentLoaded", () => {
 	};
 	const svgNamespace = "http://www.w3.org/2000/svg";
 	const metricElements = {
-		today: document.getElementById("metric-orders-today"),
+		orders: document.getElementById("metric-orders"),
 		sales: document.getElementById("metric-total-sales"),
 		average: document.getElementById("metric-average-order"),
 		pending: document.getElementById("metric-pending-orders")
@@ -1420,6 +1420,20 @@ document.addEventListener("DOMContentLoaded", () => {
 	const loadDemoButton = document.getElementById("load-demo-data");
 	const clearDataButton = document.getElementById("clear-admin-data");
 	const demoNotice = document.getElementById("demo-data-notice");
+
+	/* Report date range: filters the metrics, sales chart, top items, order types and CSV export */
+	const rangeButtons = Array.from(document.querySelectorAll("[data-report-range]"));
+	const reportSummary = document.getElementById("report-summary");
+	const ordersMetricLabel = document.getElementById("metric-orders-label");
+	const chartHeading = document.getElementById("sales-chart-heading");
+	const exportButton = document.getElementById("export-csv");
+	const reportRanges = {
+		today: { days: 1, phrase: "today", metricLabel: "Orders today", fileLabel: "today" },
+		7: { days: 7, phrase: "in the last 7 days", metricLabel: "Orders, last 7 days", fileLabel: "last-7-days" },
+		30: { days: 30, phrase: "in the last 30 days", metricLabel: "Orders, last 30 days", fileLabel: "last-30-days" },
+		all: { days: null, phrase: "on all dates", metricLabel: "All orders", fileLabel: "all" }
+	};
+	let currentRange = "7";
 
 	// manilaDateString and addDaysToDateString are the shared helpers at the top of this file.
 	function dateDaysAgo(daysAgo) {
@@ -1444,39 +1458,135 @@ document.addEventListener("DOMContentLoaded", () => {
 		if (element) element.textContent = value;
 	}
 
-	function renderSalesChart(orders) {
+	// First date of the selected range ("YYYY-MM-DD"), or null for All.
+	function rangeStartDate(range) {
+		const days = reportRanges[range].days;
+		return days ? dateDaysAgo(days - 1) : null;
+	}
+
+	// Orders placed in the selected range (by the date each request was placed).
+	function filterOrdersByRange(orders, range) {
+		const start = rangeStartDate(range);
+		return orders.filter((order) => order && typeof order === "object"
+			&& (!start || orderActivityDate(order) >= start));
+	}
+
+	function daysBetween(startDate, endDate) {
+		const toTime = (dateString) => {
+			const [year, month, day] = dateString.split("-").map(Number);
+			return Date.UTC(year, month - 1, day);
+		};
+		return Math.round((toTime(endDate) - toTime(startDate)) / 86400000);
+	}
+
+	function shortDateLabel(dateString, options) {
+		return new Intl.DateTimeFormat("en-PH", { timeZone: MANILA_TIME_ZONE, ...options })
+			.format(new Date(`${dateString.length === 7 ? `${dateString}-15` : dateString}T12:00:00+08:00`));
+	}
+
+	// Chart bars for the range: hourly for Today, daily up to 31 days, monthly for longer spans.
+	function buildSalesBuckets(rangeOrders, range) {
+		const today = manilaDateString();
+		const salesOrders = rangeOrders.filter((order) => order.status !== "Cancelled" && Number.isFinite(Number(order.total)));
+		let buckets;
+		let bucketKey;
+		let unit;
+
+		if (range === "today") {
+			unit = "hour";
+			buckets = Array.from({ length: 24 }, (_, hour) => ({
+				key: String(hour),
+				label: minutesToTimeLabel(hour * 60).replace(":00", ""),
+				tooltip: `${minutesToTimeLabel(hour * 60)}–${minutesToTimeLabel(((hour + 1) % 24) * 60)}`,
+				value: 0
+			}));
+			bucketKey = (order) => {
+				const createdAt = new Date(order.createdAt);
+				return Number.isFinite(createdAt.getTime()) ? String(Math.floor(manilaMinutesNow(createdAt) / 60)) : null;
+			};
+		} else {
+			// All starts at the earliest order (never later than today).
+			let start = rangeStartDate(range);
+			if (!start) {
+				const dates = salesOrders.map(orderActivityDate).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+				start = dates.length > 0 && dates[0] < today ? dates[0] : addDaysToDateString(today, -6);
+			}
+			const span = daysBetween(start, today);
+			if (span <= 31) {
+				unit = "day";
+				buckets = Array.from({ length: span + 1 }, (_, index) => {
+					const date = addDaysToDateString(start, index);
+					return { key: date, label: shortDateLabel(date, { month: "short", day: "numeric" }), tooltip: formatDisplayDate(date), value: 0 };
+				});
+				bucketKey = (order) => orderActivityDate(order);
+			} else {
+				unit = "month";
+				buckets = [];
+				let month = start.slice(0, 7);
+				while (month <= today.slice(0, 7)) {
+					buckets.push({
+						key: month,
+						// "Sep '26" (a plain "Sep 26" would read like a date)
+						label: `${shortDateLabel(month, { month: "short" })} '${month.slice(2, 4)}`,
+						tooltip: shortDateLabel(month, { month: "long", year: "numeric" }),
+						value: 0
+					});
+					const [year, monthNumber] = month.split("-").map(Number);
+					month = monthNumber === 12 ? `${year + 1}-01` : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
+				}
+				bucketKey = (order) => orderActivityDate(order).slice(0, 7);
+			}
+		}
+
+		const byKey = new Map(buckets.map((bucket) => [bucket.key, bucket]));
+		salesOrders.forEach((order) => {
+			const bucket = byKey.get(bucketKey(order));
+			if (bucket) bucket.value += Number(order.total);
+		});
+		return { buckets, unit };
+	}
+
+	function renderSalesChart(rangeOrders, range) {
 		if (!chart) return;
 		chart.replaceChildren();
-		const dates = Array.from({ length: 7 }, (_, index) => dateDaysAgo(6 - index));
-		const dailySales = new Map(dates.map((date) => [date, 0]));
-		orders.forEach((order) => {
-			if (!order || order.status === "Cancelled" || !dailySales.has(orderActivityDate(order))) return;
-			const total = Number(order.total);
-			const activityDate = orderActivityDate(order);
-			if (Number.isFinite(total)) dailySales.set(activityDate, dailySales.get(activityDate) + total);
-		});
-		const values = dates.map((date) => dailySales.get(date));
+		const { buckets, unit } = buildSalesBuckets(rangeOrders, range);
+		const headingText = {
+			today: "Sales today by hour",
+			7: "Sales for the last 7 days",
+			30: "Sales for the last 30 days",
+			all: `Sales for all dates by ${unit}`
+		}[range];
+		if (chartHeading) chartHeading.textContent = headingText;
+
+		const values = buckets.map((bucket) => bucket.value);
 		const maxSales = Math.max(...values, 1);
+		const totalSales = values.reduce((sum, value) => sum + value, 0);
+		const best = buckets.reduce((top, bucket) => (bucket.value > top.value ? bucket : top), buckets[0]);
 		const chartTop = 34;
 		const baseline = 218;
 		const chartHeight = baseline - chartTop;
-		const chartWidth = 720;
-		const startX = 64;
-		const slotWidth = 88;
-		const barWidth = 44;
+		const startX = 54;
+		const endX = 704;
+		const slotWidth = (endX - startX) / buckets.length;
+		const barWidth = Math.min(44, slotWidth * 0.65);
+		// With many bars, only some labels fit; exact values stay in each bar's tooltip and the description.
+		const showValues = buckets.length <= 12;
+		const labelEvery = Math.ceil(buckets.length / 12);
+
 		const title = createSvgElement("title", { id: "sales-chart-title" });
-		title.textContent = "Sales for the last seven days";
+		title.textContent = headingText;
 		const description = createSvgElement("desc", { id: "sales-chart-description" });
-		description.textContent = `Sales from ${dates[0]} through ${dates[6]}, excluding cancelled orders.`;
+		description.textContent = totalSales > 0
+			? `Total ${money(totalSales)} from ${buckets[0].tooltip} to ${buckets[buckets.length - 1].tooltip}. Highest: ${best.tooltip} with ${money(best.value)}. Cancelled orders are excluded.`
+			: `No sales from ${buckets[0].tooltip} to ${buckets[buckets.length - 1].tooltip}.`;
 		chart.append(title, description);
 		chart.append(createSvgElement("line", {
-			x1: startX - 10, y1: baseline, x2: chartWidth - 16, y2: baseline,
+			x1: startX - 10, y1: baseline, x2: endX + 6, y2: baseline,
 			stroke: "#3B1F14", "stroke-width": 2
 		}));
 
-		dates.forEach((date, index) => {
-			const value = dailySales.get(date);
-			const barHeight = value === 0 ? 0 : Math.max(2, (value / maxSales) * chartHeight);
+		buckets.forEach((bucket, index) => {
+			const barHeight = bucket.value === 0 ? 0 : Math.max(2, (bucket.value / maxSales) * chartHeight);
 			const x = startX + index * slotWidth;
 			const y = baseline - barHeight;
 			const rect = createSvgElement("rect", {
@@ -1484,37 +1594,37 @@ document.addEventListener("DOMContentLoaded", () => {
 				y,
 				width: barWidth,
 				height: barHeight,
-				rx: 4,
+				rx: Math.min(4, barWidth / 3),
 				fill: "#B5361B"
 			});
 			const tooltip = createSvgElement("title");
-			tooltip.textContent = `${date}: ${money(value)}`;
+			tooltip.textContent = `${bucket.tooltip}: ${money(bucket.value)}`;
 			rect.append(tooltip);
 			chart.append(rect);
 
-			const valueLabel = createSvgElement("text", {
-				x: x + slotWidth / 2,
-				y: Math.max(22, y - 6),
-				"text-anchor": "middle",
-				"font-size": 10,
-				fill: "#3B1F14"
-			});
-			valueLabel.textContent = money(value);
-			chart.append(valueLabel);
+			if (showValues) {
+				const valueLabel = createSvgElement("text", {
+					x: x + slotWidth / 2,
+					y: Math.max(22, y - 6),
+					"text-anchor": "middle",
+					"font-size": 10,
+					fill: "#3B1F14"
+				});
+				valueLabel.textContent = money(bucket.value);
+				chart.append(valueLabel);
+			}
 
-			const dateLabel = createSvgElement("text", {
-				x: x + slotWidth / 2,
-				y: baseline + 22,
-				"text-anchor": "middle",
-				"font-size": 11,
-				fill: "#3B1F14"
-			});
-			dateLabel.textContent = new Intl.DateTimeFormat("en-PH", {
-				timeZone: "Asia/Manila",
-				month: "short",
-				day: "numeric"
-			}).format(new Date(`${date}T12:00:00+08:00`));
-			chart.append(dateLabel);
+			if (index % labelEvery === 0) {
+				const dateLabel = createSvgElement("text", {
+					x: x + slotWidth / 2,
+					y: baseline + 22,
+					"text-anchor": "middle",
+					"font-size": 11,
+					fill: "#3B1F14"
+				});
+				dateLabel.textContent = bucket.label;
+				chart.append(dateLabel);
+			}
 		});
 	}
 
@@ -1638,23 +1748,36 @@ document.addEventListener("DOMContentLoaded", () => {
 			return;
 		}
 
-		const today = manilaDateString();
-		const salesOrders = orders.filter((order) => order && order.status !== "Cancelled");
+		// Metrics, chart, top items and order types use only orders in the selected date range.
+		const range = reportRanges[currentRange];
+		const rangeOrders = filterOrdersByRange(orders, currentRange);
+		const salesOrders = rangeOrders.filter((order) => order.status !== "Cancelled");
 		const totalSales = salesOrders.reduce((sum, order) => {
 			const total = Number(order.total);
 			return sum + (Number.isFinite(total) ? total : 0);
 		}, 0);
-		setMetric(metricElements.today, String(orders.filter((order) => order && orderActivityDate(order) === today).length));
+		setMetric(metricElements.orders, String(rangeOrders.length));
+		if (ordersMetricLabel) ordersMetricLabel.textContent = range.metricLabel;
 		setMetric(metricElements.sales, money(totalSales));
 		// Average order is rounded to whole pesos.
 		setMetric(metricElements.average, money(salesOrders.length ? Math.round(totalSales / salesOrders.length) : 0));
-		setMetric(metricElements.pending, String(orders.filter((order) => order && order.status === "Pending").length));
+		setMetric(metricElements.pending, String(rangeOrders.filter((order) => order.status === "Pending").length));
+
+		if (reportSummary) {
+			const today = manilaDateString();
+			const start = rangeStartDate(currentRange);
+			let dates = "";
+			if (currentRange === "today") dates = ` (${formatDisplayDate(today)})`;
+			else if (start) dates = ` (${formatDisplayDate(start)} to ${formatDisplayDate(today)})`;
+			reportSummary.textContent = `Showing ${rangeOrders.length} order${rangeOrders.length === 1 ? "" : "s"} placed ${range.phrase}${dates}. Dates are when each request was placed; cancelled orders are not counted in sales.`;
+		}
 
 		if (demoNotice) demoNotice.hidden = !orders.some((order) => order && order.demo === true);
 		if (loadDemoButton) loadDemoButton.hidden = orders.length !== 0;
-		renderSalesChart(orders);
-		renderTopItems(orders);
-		renderOrderTypes(orders);
+		renderSalesChart(rangeOrders, currentRange);
+		renderTopItems(rangeOrders);
+		renderOrderTypes(rangeOrders);
+		// The recent orders table is a work list, so it always shows every date.
 		renderRecentOrders(orders);
 	}
 
@@ -1671,7 +1794,9 @@ document.addEventListener("DOMContentLoaded", () => {
 		const times = ["10:00 AM", "12:00 PM", "2:00 PM", "4:00 PM", "6:00 PM", "8:00 PM", "9:00 PM"];
 		return Array.from({ length: 30 }, (_, index) => {
 			const type = ["order", "reservation", "event"][index % 3];
-			const orderDate = dateDaysAgo(index % 7);
+			// 18 demo orders in the last 7 days (3 of them today), the rest spread over days 7 to 29.
+			const orderDate = dateDaysAgo(index < 18 ? index % 7 : 7 + (index - 18) * 2);
+			const placedHour = String(10 + (index % 12)).padStart(2, "0");
 			let items;
 			let eventType;
 			if (type === "reservation" || type === "event") {
@@ -1689,7 +1814,7 @@ document.addEventListener("DOMContentLoaded", () => {
 				items,
 				total,
 				date: orderDate,
-				createdAt: `${orderDate}T12:00:00+08:00`,
+				createdAt: `${orderDate}T${placedHour}:00:00+08:00`,
 				status: statuses[index % statuses.length],
 				name: `Demo Customer ${String(index + 1).padStart(2, "0")}`,
 				time: times[index % times.length],
@@ -1890,6 +2015,80 @@ document.addEventListener("DOMContentLoaded", () => {
 			}
 		});
 	}
+
+	/* Date range buttons */
+	function selectRange(range) {
+		if (!reportRanges[range]) return;
+		currentRange = range;
+		rangeButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.reportRange === range)));
+		renderDashboard();
+	}
+	rangeButtons.forEach((button) => {
+		button.addEventListener("click", () => selectRange(button.dataset.reportRange));
+	});
+
+	/* Export to CSV (orders in the selected date range) */
+	// Quotes a value for CSV. Text starting with = + - or @ gets a leading ' so spreadsheet apps do not run it as a formula.
+	function csvCell(value) {
+		let text = value === undefined || value === null ? "" : String(value);
+		if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+		return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+	}
+
+	function buildOrdersCsv(orders) {
+		const header = ["id", "type", "date", "time", "name", "items", "total", "payment", "status"];
+		const rows = orders.map((order) => {
+			const items = Array.isArray(order.items)
+				? order.items
+					.filter((item) => item && item.name)
+					.map((item) => `${item.name} x${Number(item.quantity) > 0 ? Number(item.quantity) : 1}`)
+					.join("; ")
+				: "";
+			const total = Number(order.total);
+			return [
+				order.id, order.type, order.date, order.time, order.name, items,
+				Number.isFinite(total) ? total : 0, order.payment, order.status || "Pending"
+			];
+		});
+		// The byte order mark helps Excel read letters such as ñ correctly.
+		return `﻿${[header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n")}\r\n`;
+	}
+
+	function exportOrdersCsv() {
+		let orders;
+		try {
+			orders = readSavedOrders();
+		} catch (error) {
+			console.error("Could not read orders for the CSV export.", error);
+			feedback.textContent = "Orders could not be read from this browser.";
+			return;
+		}
+		const range = reportRanges[currentRange];
+		// Oldest first, compared as real times (saved orders use UTC, demo orders use +08:00).
+		const placedTime = (order) => {
+			const time = new Date(order.createdAt || `${order.date}T00:00:00+08:00`).getTime();
+			return Number.isFinite(time) ? time : 0;
+		};
+		const rangeOrders = filterOrdersByRange(orders, currentRange).sort((first, second) => {
+			return placedTime(first) - placedTime(second) || String(first.id || "").localeCompare(String(second.id || ""));
+		});
+		if (rangeOrders.length === 0) {
+			feedback.textContent = `There are no orders placed ${range.phrase} to export.`;
+			return;
+		}
+		const blob = new Blob([buildOrdersCsv(rangeOrders)], { type: "text/csv;charset=utf-8" });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `lechon-de-jay-orders-${range.fileLabel}-${manilaDateString()}.csv`;
+		document.body.append(link);
+		link.click();
+		link.remove();
+		window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+		feedback.textContent = `Exported ${rangeOrders.length} order${rangeOrders.length === 1 ? "" : "s"} placed ${range.phrase} to ${link.download}.`;
+	}
+
+	if (exportButton) exportButton.addEventListener("click", exportOrdersCsv);
 
 	pinForm.addEventListener("submit", (event) => {
 		event.preventDefault();

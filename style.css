@@ -278,6 +278,10 @@ ol.progress li.current { background: var(--gold); border-color: var(--brown); co
 .sales-chart-box { grid-column: 1 / -1; }
 .chart-box ol, .chart-box ul { padding-left: var(--s3); }
 .admin-actions { min-width: 270px; }
+/* Reports: date range buttons and CSV export */
+.report-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s1); }
+.report-toolbar .report-range { flex: 1 1 460px; margin-bottom: 0; gap: var(--s1); }
+.report-toolbar .report-range .tab { flex: 1 1 100px; }
 /* Menu availability editor */
 table.data.menu-editor td { vertical-align: middle; }
 .menu-editor .menu-editor-group th { background: var(--gold); color: var(--brown); }

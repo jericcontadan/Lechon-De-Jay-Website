@@ -44,8 +44,19 @@
 
       <section aria-labelledby="analytics-title">
         <h2 id="analytics-title">Analytics</h2>
+        <!-- Reports: the date range filters the metrics, chart, top items, order types and CSV export -->
+        <div class="report-toolbar">
+          <div class="tabs report-range" role="group" aria-label="Report date range">
+            <button class="tab" type="button" data-report-range="today" aria-pressed="false">Today</button>
+            <button class="tab" type="button" data-report-range="7" aria-pressed="true">Last 7 days</button>
+            <button class="tab" type="button" data-report-range="30" aria-pressed="false">Last 30 days</button>
+            <button class="tab" type="button" data-report-range="all" aria-pressed="false">All</button>
+          </div>
+          <button class="btn btn-outline" id="export-csv" type="button">Export to CSV</button>
+        </div>
+        <p class="note" id="report-summary" aria-live="polite"></p>
         <div class="stat-grid">
-          <article class="stat"><p class="num" id="metric-orders-today">0</p><p class="lbl">Orders today</p></article>
+          <article class="stat"><p class="num" id="metric-orders">0</p><p class="lbl" id="metric-orders-label">Orders, last 7 days</p></article>
           <article class="stat"><p class="num" id="metric-total-sales">₱0</p><p class="lbl">Total sales</p></article>
           <article class="stat"><p class="num" id="metric-average-order">₱0</p><p class="lbl">Average order</p></article>
           <article class="stat"><p class="num" id="metric-pending-orders">0</p><p class="lbl">Pending orders</p></article>
@@ -68,8 +79,8 @@
       </div>
 
       <section class="admin-panel" aria-labelledby="recent-orders-heading">
-        <h2 id="recent-orders-heading">Recent orders</h2>
-        <p class="note">Status changes are saved in this browser and appear on the order tracker.</p>
+        <h2 id="recent-orders-heading">Recent orders (all dates)</h2>
+        <p class="note">This list is not filtered by the date range, so pending requests are never hidden. Status changes are saved in this browser and appear on the order tracker.</p>
         <div class="table-wrap">
           <table class="data">
             <thead><tr><th scope="col">Order</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Update status</th></tr></thead>
